@@ -61,15 +61,15 @@ window#waybar {
 #workspaces button {
 	padding: 9px 0;
 	margin: 3px 5px;
-	color: #5d6474;
+	color: #4a5153;
 	background: transparent;
 	border-radius: 12px;
 	transition: all 250ms ease-in-out;
 }
 #workspaces button.focused {
-	background: #1b2130;
-	color: #8ab4ff;
+	background: #1f2324;
+	color: #e2e6e6;
 }
 #workspaces button.urgent {
-	color: #ff4d5e;
+	color: #ff3b30;
 }

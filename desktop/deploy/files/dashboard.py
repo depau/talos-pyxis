@@ -5,6 +5,7 @@ Reads the Kubernetes API with the pod's service account (read-only): every node'
 (through the API server), totals across nodes, pods and recent warnings. Battery and ambient light are this
 phone's: host sysfs and the light-sensor daemon.
 """
+import hashlib
 import json
 import os
 import ssl
@@ -20,6 +21,7 @@ PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard.html"
 SYS = "/host/sys/class/power_supply"
 CLUSTER = os.environ.get("CLUSTER_NAME", "cluster")
 CACHE_S = 2.0
+PAGE_ID = hashlib.sha256(open(PAGE, "rb").read()).hexdigest()[:12]  # the page reloads when this changes
 _cache = {"at": 0.0, "state": None}
 
 
@@ -62,6 +64,7 @@ def pod_state(p):
     return {
         "name": p["metadata"]["name"],
         "namespace": p["metadata"]["namespace"],
+        "node": p["spec"].get("nodeName", ""),
         "phase": phase,
         "ready": f"{ready}/{len(statuses)}",
         "restarts": sum(s.get("restartCount", 0) for s in statuses),
@@ -73,7 +76,8 @@ def pod_state(p):
 def node_state(node):
     name = node["metadata"]["name"]
     info = node["status"]["nodeInfo"]
-    ready = any(c["type"] == "Ready" and c["status"] == "True" for c in node["status"]["conditions"])
+    cond = next((c for c in node["status"]["conditions"] if c["type"] == "Ready"), {})
+    ready = cond.get("status") == "True"
     cap = node["status"]["capacity"]
     try:  # a node that's down has no kubelet to ask
         summary = api(f"/api/v1/nodes/{name}/proxy/stats/summary")["node"] if ready else {}
@@ -83,6 +87,7 @@ def node_state(node):
     return {
         "name": name, "ready": ready, "os": info["osImage"], "kubelet": info["kubeletVersion"],
         "kernel": info["kernelVersion"], "arch": info["architecture"],
+        "since": cond.get("lastTransitionTime", ""),  # in its current Ready state since
         "cpu": {"used": round(summary.get("cpu", {}).get("usageNanoCores", 0) / 1e9, 2), "total": quantity(cap["cpu"])},
         "memory": {"used": summary.get("memory", {}).get("workingSetBytes", 0), "total": quantity(cap["memory"])},
         "disk": {"used": fs.get("usedBytes", 0), "total": fs.get("capacityBytes", 0)},
@@ -96,6 +101,8 @@ def total(nodes, key):
 def collect():
     nodes = [node_state(n) for n in api("/api/v1/nodes")["items"]]
     pods = [pod_state(p) for p in api("/api/v1/pods")["items"]]
+    for n in nodes:
+        n["pods"] = sum(p["node"] == n["name"] and p["state"] != "stopped" for p in pods)
     recent = (datetime.now(timezone.utc) - timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%S")
     events = [e for e in api("/api/v1/events?fieldSelector=type%3DWarning")["items"]
               if (e.get("lastTimestamp") or e.get("eventTime") or "")[:19] >= recent]
@@ -116,6 +123,7 @@ def collect():
         light = None
     uptime = float(read("/proc/uptime", "0 0").split()[0])  # this phone's
     return {
+        "page": PAGE_ID,
         "cluster": {"name": CLUSTER, "ready": sum(n["ready"] for n in nodes), "nodes": len(nodes),
                     "os": nodes[0]["os"] if nodes else "", "kubernetes": nodes[0]["kubelet"] if nodes else ""},
         "nodes": nodes,
@@ -125,6 +133,7 @@ def collect():
         "phone": {"name": os.environ.get("NODE_NAME", ""), "uptime": uptime},
         "pods": pods,
         "events": [{"reason": e.get("reason", ""), "object": e["involvedObject"].get("name", ""),
+                    "time": e.get("lastTimestamp") or e.get("eventTime"),
                     "message": e.get("message", "")[:140]} for e in events],
         "battery": battery,
         "light": light,

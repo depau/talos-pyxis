@@ -2,177 +2,228 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pyxis</title>
+<title>cluster</title>
 <style>
-  :root {
-    --bg: #07080b; --card: #12141b; --line: #1f2330; --fg: #eef0f6; --muted: #7b8294;
-    --ok: #3ddc84; --warn: #ffb020; --bad: #ff4d5e; --cpu: #8ab4ff; --mem: #c792ff; --disk: #5fd4d0; --bat: #3ddc84;
-  }
-  * { box-sizing: border-box; margin: 0; }
-  html, body { height: 100%; background: var(--bg); color: var(--fg); font-family: Inter, sans-serif; overflow: hidden; }
-  body { padding: 14px 16px; display: grid; gap: 12px; grid-template-rows: auto 1fr; }
+/* OLED: true black ground, monochrome ink; amber and red appear only when something needs attention. */
+:root {
+  --ground: #000; --ink: #e2e6e6; --dim: #8b9496; --unlit: #4a5153; --line: #1f2324;
+  --caution: #ffb000; --warning: #ff3b30;
+  --sans: "Inter", sans-serif; --mono: "DejaVu Sans Mono", monospace;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+* { margin: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: var(--ground); }
+body {
+  font: 400 13px/1.3 var(--sans); color: var(--ink); cursor: none;
+  padding: 14px 24px 16px 22px;
+  display: grid; grid-template: 28px 1fr / 590px 1fr; column-gap: 32px; row-gap: 14px;
+}
+.lb { font: 700 10px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.mono { font-family: var(--mono); }
+.c { color: var(--caution); } .w { color: var(--warning); } .z { color: var(--unlit); }
+section + section { margin-top: 18px; }
+section > .lb { display: block; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 
-  header { display: flex; align-items: baseline; gap: 12px; }
-  h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
-  .pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: #13261b; color: var(--ok); transition: all .5s; }
-  .pill.bad { background: #2a1216; color: var(--bad); }
-  .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+/* header */
+header { grid-column: 1 / 3; display: flex; align-items: center; gap: 22px; border-bottom: 1px solid var(--line); }
+header h1 { font: 800 14px/1 var(--sans); letter-spacing: .3em; text-transform: uppercase; margin-right: 6px; }
+header dl { display: flex; align-items: baseline; gap: 7px; }
+header dd { font: 400 12px/1 var(--mono); margin-right: 12px; }
+header .right { margin-left: auto; }
+.err { color: var(--warning); font: 400 12px/1 var(--mono); }
 
-  main { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; min-height: 0; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; min-height: 0; }
-  .card h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
-  .left { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
-  .right { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+/* resources */
+.res { display: grid; grid-template-columns: 76px 64px 1fr 150px; align-items: center; column-gap: 14px; height: 34px; }
+.res .pct { font: 400 20px/1 var(--mono); text-align: right; letter-spacing: -.03em; }
+.res .abs { font: 400 12px/1 var(--mono); color: var(--dim); text-align: right; white-space: nowrap; }
+.bar { position: relative; height: 4px; background: var(--line); }
+.bar .fill { height: 100%; width: calc(var(--v, 0) * 1%); background: var(--ink); transition: width .9s var(--ease), background .3s; }
+.bar.c .fill { background: var(--caution); } .bar.w .fill { background: var(--warning); }
+/* one tick per node when there are several: where each node sits on the cluster's scale */
+.bar i { position: absolute; top: -4px; width: 1px; height: 12px; background: var(--dim); left: calc(var(--v) * 1%); transition: left .9s var(--ease); }
 
-  .rings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .ring { position: relative; display: grid; place-items: center; }
-  .ring svg { width: 100%; max-width: 116px; transform: rotate(-90deg); }
-  .ring .track { stroke: var(--line); }
-  .ring .bar { transition: stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1); stroke-linecap: round; }
-  .ring .v { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
-  .ring .v b { font-size: 21px; font-weight: 800; display: block; line-height: 1; }
-  .ring .v span { font-size: 10px; color: var(--muted); font-weight: 600; }
-  .label { margin-top: 2px; font-size: 11px; color: var(--muted); font-weight: 600; text-align: center; }
-  .bolt { color: var(--warn); animation: pulse 1.6s ease-in-out infinite alternate; }
-  @keyframes pulse { from { opacity: 1 } to { opacity: .35 } }
+/* nodes */
+table { width: 100%; border-collapse: collapse; font: 400 12px/1 var(--mono); }
+th { font: 700 10px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--unlit); text-align: right; padding: 8px 0 6px; }
+td { padding: 7px 0; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+td.name { font: 600 13px/1 var(--sans); }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); margin-right: 10px; vertical-align: 1px; }
+tr.down td { color: var(--warning); } tr.down .dot { background: var(--warning); }
 
-  .pods { overflow: hidden; }
-  .counts { display: flex; gap: 14px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
-  .counts b { color: var(--fg); font-size: 18px; margin-right: 4px; }
-  .list { display: grid; gap: 4px; }
-  .pod { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0;
-         animation: in .5s ease both; }
-  .pod .d { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); transition: background .5s; }
-  .pod.pending .d { background: var(--warn); animation: pulse .9s infinite alternate; }
-  .pod.bad .d { background: var(--bad); animation: pulse .5s infinite alternate; }
-  .pod.stopped { opacity: .45; }
-  .pod.stopped .d { background: var(--muted); }
-  .pod .ns { color: var(--muted); }
-  .pod .r { color: var(--muted); font-variant-numeric: tabular-nums; }
-  @keyframes in { from { opacity: 0; transform: translateX(-6px) } to { opacity: 1; transform: none } }
+/* right column */
+aside { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--line); padding-left: 26px; margin-left: -8px; }
+.counts { display: grid; grid-template-columns: repeat(3, 1fr); padding-top: 4px; }
+.counts b { display: block; font: 400 30px/1 var(--mono); letter-spacing: -.04em; margin-top: 7px; transition: color .3s; }
+.list { display: flex; flex-direction: column; }
+.row { display: grid; grid-template-columns: 44px 1fr auto; column-gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line);
+       font: 400 12px/1.2 var(--mono); animation: in .4s var(--ease); }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--dim); }
+.row .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.row .what span { font-family: var(--sans); color: var(--dim); margin-left: 8px; }
+.row .why { font-weight: 700; }
+.none { font: 400 12px/1 var(--mono); color: var(--unlit); padding: 7px 0; }
+@keyframes in { from { opacity: 0; transform: translateY(-3px); } }
+.grow { flex: 1; min-height: 0; overflow: hidden; }
 
-  .light { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; }
-  .sun { position: relative; width: 84px; height: 84px; display: grid; place-items: center; }
-  .sun .glow { position: absolute; inset: 0; border-radius: 50%;
-               background: radial-gradient(circle, rgba(255,210,74,.55) 0%, rgba(255,210,74,0) 70%);
-               transition: transform 1.2s cubic-bezier(.22,1,.36,1), opacity 1.2s; }
-  .sun .core { width: 30px; height: 30px; border-radius: 50%; background: #ffd24a; box-shadow: 0 0 18px #ffd24a;
-               transition: background 1.2s, box-shadow 1.2s; }
-  .lux b { font-size: 34px; font-weight: 800; letter-spacing: -1px; }
-  .lux span { color: var(--muted); font-size: 12px; font-weight: 600; }
-  .lux .bl { margin-top: 6px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-  .lux .bl i { display: block; height: 100%; background: linear-gradient(90deg, #8f8150, #ffd24a); transition: width 1.2s; }
-
-  .events { overflow: hidden; }
-  .ev { font-size: 11px; color: var(--muted); padding: 4px 0; border-top: 1px solid var(--line); line-height: 1.35; }
-  .ev:first-of-type { border-top: none; }
-  .ev b { color: var(--warn); font-weight: 700; }
-  .empty { color: var(--muted); font-size: 12px; }
-  .err { color: var(--bad); font-size: 11px; }
+/* this phone */
+main { display: flex; flex-direction: column; min-height: 0; }
+.phone { margin-top: auto; display: grid; grid-template-columns: 120px 120px 1fr; column-gap: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.phone b { display: block; font: 400 22px/1 var(--mono); letter-spacing: -.03em; margin: 7px 0 4px; }
+.phone b i { font: 400 12px/1 var(--mono); font-style: normal; color: var(--dim); margin-left: 3px; letter-spacing: 0; }
+.phone .s { font: 400 10px/1 var(--mono); color: var(--dim); text-transform: uppercase; }
+.phone .bar { margin-top: 9px; }
 </style>
 </head>
 <body>
+
 <header>
-  <h1 id="name">pyxis</h1>
-  <span class="pill" id="ready">…</span>
-  <span class="meta" id="meta"></span>
+  <h1 id="cluster">cluster</h1>
+  <dl><dt class="lb">Talos</dt><dd id="os">–</dd></dl>
+  <dl><dt class="lb">Kubernetes</dt><dd id="k8s">–</dd></dl>
+  <span id="err" class="err"></span>
+  <dl class="right"><dt class="lb">Nodes ready</dt><dd id="ready">–</dd></dl>
 </header>
+
 <main>
-  <section class="left">
-    <div class="card"><div class="rings" id="rings"></div></div>
-    <div class="card pods">
-      <h2>Pods</h2>
-      <div class="counts" id="counts"></div>
-      <div class="list" id="pods"></div>
-    </div>
+  <section>
+    <span class="lb">Resources</span>
+    <div class="res" id="cpu"><span class="lb">CPU</span><span class="pct"></span><div class="bar"><div class="fill"></div></div><span class="abs"></span></div>
+    <div class="res" id="memory"><span class="lb">Memory</span><span class="pct"></span><div class="bar"><div class="fill"></div></div><span class="abs"></span></div>
+    <div class="res" id="disk"><span class="lb">Storage</span><span class="pct"></span><div class="bar"><div class="fill"></div></div><span class="abs"></span></div>
   </section>
-  <section class="right">
-    <div class="card">
-      <h2>Ambient light</h2>
-      <div class="light">
-        <div class="sun"><div class="glow" id="glow"></div><div class="core" id="core"></div></div>
-        <div class="lux"><b id="lux">–</b> <span>lux</span>
-          <div><span id="bltext">backlight</span></div>
-          <div class="bl"><i id="bl" style="width:0"></i></div>
-        </div>
-      </div>
-    </div>
-    <div class="card events">
-      <h2>Warnings</h2>
-      <div id="events"></div>
-    </div>
+  <section>
+    <span class="lb">Nodes</span>
+    <table>
+      <thead><tr><th>Node</th><th>CPU</th><th>Memory</th><th>Storage</th><th>Pods</th><th>Kubelet</th><th>Since</th></tr></thead>
+      <tbody id="nodes"></tbody>
+    </table>
   </section>
+  <div class="phone">
+    <div><span class="lb">Battery</span><b id="bat">–</b><span class="s" id="batst"></span></div>
+    <div><span class="lb">Light</span><b id="lux">–</b><span class="s" id="luxst"></span></div>
+    <div><span class="lb">Backlight</span><b id="bl">–</b><div class="bar" id="blbar"><div class="fill"></div></div></div>
+  </div>
 </main>
+
+<aside>
+  <section>
+    <span class="lb">Pods</span>
+    <div class="counts">
+      <div><span class="lb">Running</span><b id="running">–</b></div>
+      <div><span class="lb">Starting</span><b id="starting">–</b></div>
+      <div><span class="lb">Failing</span><b id="failing">–</b></div>
+    </div>
+  </section>
+  <section>
+    <span class="lb">Needs attention</span>
+    <div class="list" id="attention"></div>
+  </section>
+  <section class="grow">
+    <span class="lb">Warnings · 15 min</span>
+    <div class="list" id="events"></div>
+  </section>
+</aside>
+
 <script>
-const C = 2 * Math.PI * 42;
-const rings = [
-  { id: "cpu", label: "CPU", color: "var(--cpu)" },
-  { id: "mem", label: "Memory", color: "var(--mem)" },
-  { id: "disk", label: "Storage", color: "var(--disk)" },
-  { id: "bat", label: "Battery", color: "var(--bat)" },
-];
-document.getElementById("rings").innerHTML = rings.map(r => `
-  <div><div class="ring">
-    <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42" fill="none" stroke-width="9"/>
-      <circle class="bar" id="${r.id}-bar" cx="50" cy="50" r="42" fill="none" stroke="${r.color}" stroke-width="9"
-              stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
-    <div class="v"><div><b id="${r.id}-v">–</b><span id="${r.id}-s"></span></div></div>
-  </div><div class="label">${r.label}</div></div>`).join("");
-
 const $ = id => document.getElementById(id);
-const gib = b => (b / 2 ** 30).toFixed(1);
-function ring(id, frac, value, sub) {
-  $(id + "-bar").style.strokeDashoffset = C * (1 - Math.max(0, Math.min(1, frac)));
-  $(id + "-v").textContent = value;
-  $(id + "-s").innerHTML = sub;
-}
-function uptime(s) {
-  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
-}
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const GiB = 2 ** 30;
+const level = f => f >= .9 ? "w" : f >= .8 ? "c" : "";
+const pct = (u, t) => t ? u / t : 0;
+const hhmm = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
 
+function since(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  return s < 3600 ? `${Math.max(1, Math.floor(s / 60))}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
+}
+
+// numbers ease to their new value, like the bars
+const shown = new Map();
+function count(el, to, fmt = Math.round) {
+  const from = shown.get(el) ?? to, t0 = performance.now();
+  shown.set(el, to);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / 900), e = 1 - (1 - k) ** 3;
+    el.firstChild ? (el.firstChild.nodeValue = fmt(from + (to - from) * e)) : el.prepend(fmt(to));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function resource(id, total, nodes, unit, fmt) {
+  const row = $(id), f = pct(total.used, total.total), bar = row.querySelector(".bar");
+  count(row.querySelector(".pct"), 100 * f, v => Math.round(v) + "%");
+  row.querySelector(".abs").textContent = `${fmt(total.used)} / ${fmt(total.total)} ${unit}`;
+  bar.className = "bar " + level(f);
+  bar.style.setProperty("--v", (100 * f).toFixed(1));
+  const ticks = nodes.length > 1 ? nodes.map(n => `<i style="--v:${(100 * pct(n[id].used, n[id].total)).toFixed(1)}"></i>`).join("") : "";
+  bar.querySelectorAll("i").forEach(i => i.remove());
+  bar.insertAdjacentHTML("beforeend", ticks);
+}
+
+function cell(r) {
+  const f = pct(r.used, r.total);
+  return `<td class="${level(f)}">${r.total ? Math.round(100 * f) + "%" : "–"}</td>`;
+}
+
+let page;
 async function tick() {
   let s;
-  try { s = await (await fetch("/api/state", { cache: "no-store" })).json(); } catch { return; }
-  if (!s.cluster) return;
-  const c = s.cluster, allReady = c.ready === c.nodes;
-  $("name").textContent = c.name;
-  $("ready").textContent = `${c.ready}/${c.nodes} node${c.nodes === 1 ? "" : "s"} ready`;
-  $("ready").className = "pill" + (allReady ? "" : " bad");
-  $("meta").innerHTML = `${esc(c.os)} · Kubernetes ${esc(c.kubernetes)} · ${esc(s.phone.name)} up ${uptime(s.phone.uptime)}` +
-    (s.error ? ` · <span class="err">${esc(s.error)}</span>` : "");
+  try { s = await (await fetch("/api/state")).json(); } catch (e) { $("err").textContent = "dashboard unreachable"; return; }
+  if (!s.cluster) { $("err").textContent = s.error || ""; return; }
+  if ((page ??= s.page) !== s.page) return location.reload();  // a new version was deployed
+  const c = s.cluster;
+  $("cluster").textContent = c.name;
+  $("os").textContent = c.os.replace(/^Talos \((.*)\)$/, "$1");
+  $("k8s").textContent = c.kubernetes;
+  $("ready").textContent = `${c.ready}/${c.nodes}`;
+  $("ready").className = c.ready === c.nodes ? "" : "w";
+  $("err").textContent = s.error ? "stale: " + s.error : "";
 
-  ring("cpu", s.cpu.used / s.cpu.total, Math.round(100 * s.cpu.used / s.cpu.total) + "%", ` of ${s.cpu.total} cores`);
-  ring("mem", s.memory.used / s.memory.total, gib(s.memory.used), ` / ${gib(s.memory.total)} GiB`);
-  ring("disk", s.disk.total ? s.disk.used / s.disk.total : 0, gib(s.disk.used), ` / ${gib(s.disk.total)} GiB`);
+  resource("cpu", s.cpu, s.nodes, "cores", v => v.toFixed(1));
+  resource("memory", s.memory, s.nodes, "GiB", v => (v / GiB).toFixed(1));
+  resource("disk", s.disk, s.nodes, "GiB", v => (v / GiB).toFixed(v / GiB < 10 ? 1 : 0));
+
+  $("nodes").innerHTML = s.nodes.map(n => `<tr class="${n.ready ? "" : "down"}">
+      <td class="name"><span class="dot"></span>${esc(n.name)}</td>
+      ${n.ready ? cell(n.cpu) + cell(n.memory) + cell(n.disk) : "<td>–</td><td>–</td><td>–</td>"}
+      <td>${n.pods}</td><td>${esc(n.kubelet)}</td>
+      <td>${n.ready ? "" : "down "}${n.since ? since(n.since) : ""}</td></tr>`).join("");
+
+  const live = s.pods.filter(p => p.state !== "stopped");
+  const by = st => live.filter(p => p.state === st);
+  const [ok, pending, bad] = [by("ok"), by("pending"), by("bad")];
+  count($("running"), ok.length);
+  count($("starting"), pending.length); $("starting").className = pending.length ? "c" : "z";
+  count($("failing"), bad.length); $("failing").className = bad.length ? "w" : "z";
+
+  const attention = [...bad, ...pending].slice(0, 4);
+  $("attention").innerHTML = attention.length ? attention.map(p => `<div class="row ${p.state === "bad" ? "w" : "c"}">
+      <span class="t">${esc(p.ready)}</span>
+      <span class="what">${esc(p.name)}<span>${esc(p.namespace)}</span></span>
+      <span class="why">${esc(p.reason || p.phase)}${p.restarts ? " ↻" + p.restarts : ""}</span></div>`).join("")
+    : `<div class="none">All pods running.</div>`;
+
+  $("events").innerHTML = s.events.length ? s.events.map(e => `<div class="row c">
+      <span class="t">${hhmm(e.time)}</span>
+      <span class="what"><span class="why" style="margin:0 8px 0 0">${esc(e.reason)}</span>${esc(e.object)}<span>${esc(e.message)}</span></span>
+      <span></span></div>`).join("")
+    : `<div class="none">No warnings.</div>`;
+
   const b = s.battery;
-  ring("bat", b.percent / 100, b.percent + "%", b.plugged ? ' <span class="bolt">⚡</span>' : "");
-
-  const n = k => s.pods.filter(p => p.state === k).length;
-  $("counts").innerHTML = `<div><b>${n("ok")}</b>healthy</div><div><b>${n("pending")}</b>starting</div><div><b>${n("bad")}</b>failing</div>`;
-  const order = { bad: 0, pending: 1, ok: 2, stopped: 3 };
-  const pods = [...s.pods].sort((a, b) => order[a.state] - order[b.state] || a.namespace.localeCompare(b.namespace)).slice(0, 9);
-  $("pods").innerHTML = pods.map(p => `<div class="pod ${p.state}"><i class="d"></i>
-      <div><span class="ns">${esc(p.namespace)}/</span>${esc(p.name)}</div>
-      <div class="r">${esc(p.reason || p.ready)}${p.restarts ? " ↻" + p.restarts : ""}</div></div>`).join("");
-
+  $("bat").innerHTML = `${b.percent}<i>%</i>`;
+  $("bat").className = b.percent <= 15 && !b.plugged ? "w" : "";
+  $("batst").textContent = b.status;
   if (s.light) {
-    const l = s.light.lux, f = Math.min(1, Math.log10(1 + l) / Math.log10(2001));
-    $("lux").textContent = l < 10 ? l.toFixed(1) : Math.round(l);
-    $("glow").style.transform = `scale(${0.35 + 0.9 * f})`;
-    $("glow").style.opacity = 0.25 + 0.75 * f;
-    $("core").style.background = f < 0.25 ? "#6b6040" : "#ffd24a";
-    $("core").style.boxShadow = `0 0 ${6 + 30 * f}px #ffd24a`;
-    $("bl").style.width = s.light.brightness + "%";
-    $("bltext").textContent = `backlight ${s.light.brightness}% · ${s.light.level}`;
+    $("lux").innerHTML = `${Math.round(s.light.lux)}<i>lx</i>`;
+    $("luxst").textContent = s.light.level;
+    $("bl").innerHTML = `${s.light.brightness}<i>%</i>`;
+    $("blbar").style.setProperty("--v", s.light.brightness);
   }
-
-  $("events").innerHTML = s.events.length
-    ? s.events.map(e => `<div class="ev"><b>${esc(e.reason)}</b> ${esc(e.object)}: ${esc(e.message)}</div>`).join("")
-    : '<div class="empty">None. All quiet.</div>';
 }
+
 tick();
 setInterval(tick, 2000);
 </script>
