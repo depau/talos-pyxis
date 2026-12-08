@@ -74,12 +74,13 @@ kernel() {
 	[ -d "$B/mods/lib/modules/$KR" ] || { echo "kernel release is not $KR" >&2; exit 1; }
 }
 
-# Talos' machined with two fixes this device needs (talos/patches): an 8 KiB partition in the stock GPT made the
-# block probe fail for the whole disk, and CONFIG_MODULE_DECOMPRESS adds a plain file under /sys/module.
+# Talos' machined with fixes this device needs (talos/patches): an 8 KiB partition in the stock GPT made the
+# block probe fail for the whole disk, CONFIG_MODULE_DECOMPRESS adds a plain file under /sys/module, and with no
+# GRUB or systemd-boot to kexec into every reboot failed its shutdown sequence.
 machined() {
 	log "machined"
 	if [ ! -f "$B/talos/.pyxis-patched" ]; then
-		patch -d "$B/talos" -p1 -s < "$REPO/talos/patches/talos-0001-devsettle-skip-non-directory-sysfs-modules.patch"
+		for p in "$REPO"/talos/patches/talos-*.patch; do patch -d "$B/talos" -p1 -s < "$p"; done
 		patch -d "$B/go-blockdevice" -p1 -s < "$REPO/talos/patches/go-blockdevice-0001-skip-partitions-too-small-to-probe.patch"
 		(cd "$B/talos" && go work edit -replace "github.com/siderolabs/go-blockdevice/v2=$B/go-blockdevice")
 		# version data the release build writes (Dockerfile); the tag is already in the tree
