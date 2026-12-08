@@ -41,7 +41,7 @@ flowchart LR
 
 ## Kernel
 
-`sdm670-mainline` (`sdm670-v7.3.7`, what postmarketOS ships) with postmarketOS' config (`kernel/config-base`)
+`sdm670-mainline` (`sdm670-v7.3.7`, what nura ships) with nura's config (`kernel/config-base`)
 plus `kernel/pyxis-talos.config`:
 
 - Talos and kubelet expectations: XFS quotas (EPHEMERAL), built-in bridge netfilter and userfaultfd sysctls,
@@ -124,5 +124,5 @@ PC side `10.0.0.1/24`; the phone is `10.0.0.2`. Port 2323 is a root shell bound 
 
 ## Credits
 
-The SDM670 mainline kernel (gitlab.com/sdm670-mainline), postmarketOS and its pyxis port (firmware packaging,
+The SDM670 mainline kernel (gitlab.com/sdm670-mainline), nura and its pyxis port (firmware packaging,
 kernel config), linux-msm's hexagonrpc and libssc, and Sidero Labs' Talos.

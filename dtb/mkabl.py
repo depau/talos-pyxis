@@ -12,7 +12,7 @@ ABL picks the DTB by qcom,msm-id/board-id and then applies the stock dtbo overla
 - USB: dual role with a userspace role switch, peripheral by default (the initramfs switches to host when
   no PC answers on the USB link, for a USB Ethernet dongle). The ID-pin extcon goes: following it, the
   controller flips back to peripheral once a PD charger on the dongle negotiates.
-- compatible: the device's own, as postmarketOS ships it, instead of the upstream MTP one.
+- compatible: the device's own, as nura ships it, instead of the upstream MTP one.
 """
 import re
 import subprocess
