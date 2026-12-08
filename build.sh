@@ -53,8 +53,10 @@ kernel() {
 		touch "$K/.pyxis-patched"
 	fi
 	# one make invocation for config, build and install: a different CC between them rebuilds everything
-	local kmake=(make -C "$K" ARCH=arm64 LLVM=1 KBUILD_BUILD_USER=pyxis KBUILD_BUILD_HOST=talos)
-	command -v ccache >/dev/null && kmake+=(CC="ccache clang")
+	# LLVM=1 uses clang/ld.lld from PATH; LLVM=-23 selects versioned ones (clang-23, ...)
+	local llvm=${LLVM:-1}
+	local kmake=(make -C "$K" ARCH=arm64 LLVM="$llvm" KBUILD_BUILD_USER=pyxis KBUILD_BUILD_HOST=talos)
+	command -v ccache >/dev/null && kmake+=(CC="ccache clang${llvm#1}")
 	cp "$REPO/kernel/config-base" "$K/.config"
 	(cd "$K" && scripts/kconfig/merge_config.sh -m .config "$REPO/kernel/pyxis-talos.config" >/dev/null)
 	"${kmake[@]}" -s olddefconfig
