@@ -1,0 +1,57 @@
+#!/bin/busybox sh
+/bin/busybox mkdir -p /proc /sys /dev2
+/bin/busybox mount -t proc proc /proc
+/bin/busybox --install -s /bin
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev2
+k() { echo "TALOS-WRAP: $*" > /dev2/kmsg; echo "$(cut -d" " -f1 /proc/uptime) $*" >> /trace; dd if=/trace of=/dev2/sda25 bs=4096 conv=notrunc,sync 2>/dev/null; }
+k start
+mkdir -p /pxt && mount -t tmpfs pxt /pxt && cp /bin/busybox /pxt/busybox && /pxt/busybox --install -s /pxt
+for m in libcomposite usb_f_acm usb_f_rndis; do k "modprobe $m: $(/sbin/modprobe $m 2>&1; echo rc=$?)"; done
+k "udc: $(ls /sys/class/udc 2>&1)"
+mount -t configfs none /sys/kernel/config
+G=/sys/kernel/config/usb_gadget/g1
+mkdir -p $G/strings/0x409 $G/configs/c.1/strings/0x409 $G/functions/acm.GS0 $G/functions/rndis.usb0
+echo 0x18d1 > $G/idVendor; echo 0x4ee7 > $G/idProduct
+echo "Talos console + RNDIS" > $G/configs/c.1/strings/0x409/configuration
+echo 02:00:00:00:00:01 > $G/functions/rndis.usb0/host_addr
+echo 02:00:00:00:00:02 > $G/functions/rndis.usb0/dev_addr
+ln -s $G/functions/acm.GS0 $G/configs/c.1/
+ln -s $G/functions/rndis.usb0 $G/configs/c.1/
+ls /sys/class/udc | head -1 > $G/UDC
+k "gadget bound to $(cat $G/UDC)"
+( export PATH=/pxt; while [ ! -c /dev2/ttyGS0 ]; do /pxt/sleep 1; done
+  while true; do /pxt/setsid /pxt/sh -i </dev2/ttyGS0 >/dev2/ttyGS0 2>&1; /pxt/sleep 1; done ) &
+# backup debug shell over RNDIS only (bound to the usb0 address, never the LAN): nc 10.0.0.2 2323
+printf '#!/pxt/sh\nexport PATH=/pxt\n[ -e /dev ] || ln -s /dev2 /dev\nexec /pxt/sh 2>&1\n' > /pxt/nsh && chmod +x /pxt/nsh
+( export PATH=/pxt; while true; do /pxt/nc -lk -s 10.0.0.2 -p 2323 -e /pxt/nsh 2>/dev2/null; /pxt/sleep 2; done ) &
+k "copying rootfs"
+dd if=/dev2/sda26 of=/rootfs.sqsh bs=1M 2>/dev2/kmsg
+k "rootfs $(stat -c %s /rootfs.sqsh) bytes, magic $(head -c4 /rootfs.sqsh)"
+k "gadget state $(cat /sys/class/udc/*/state 2>&1)"
+if grep -q pxhold /proc/cmdline; then k hold; while true; do sleep 3600; done; fi
+k "exec talos-init"
+mkdir -p /pxp /pxs && mount -t proc proc /pxp && mount -t sysfs sys /pxs
+# PC cable: the PC answers on 10.0.0.1 over RNDIS (console + debug shell). 15 s without it once usb0 is
+# configured (cable swapped for a USB Ethernet dongle; the gadget can't see VBUS go away): switch the
+# port to host mode so the dongle enumerates.
+( export PATH=/pxt; n=0
+  while [ $n -lt 3 ]; do sleep 5; ip addr show usb0 2>/dev2/null | grep -q 10.0.0.2 || continue
+	ping -c1 -W2 10.0.0.1 >/dev2/null 2>&1 && n=0 || n=$((n+1)); done
+  for r in /pxs/class/usb_role/*/role; do echo host > $r; done
+  echo "TALOS-WRAP: no USB host for 15 s, switched the port to host mode" > /dev2/kmsg ) &
+umount /sys/kernel/config 2>/dev/null
+# Light sensor: the ADSP sensor PD reads its registry through hexagonrpcd and its watchdog kills the
+# ADSP if nobody serves it within ~40 s, so start it (from the Alpine root in the Talos rootfs) as
+# soon as the FastRPC node exists, and again whenever the ADSP restarts.
+( export PATH=/pxt; S=/pxp/1/root/usr/libexec/pyxis/sensors
+  while [ ! -x $S/usr/bin/hexagonrpcd ]; do sleep 1; done
+  mount --bind /dev2 $S/dev && mount -t proc proc $S/proc && mount -t sysfs sys $S/sys
+  while true; do
+	while [ ! -c /dev2/fastrpc-adsp-secure ]; do sleep 1; done
+	echo "TALOS-WRAP: starting hexagonrpcd" > /dev2/kmsg
+	chroot $S /usr/bin/hexagonrpcd -f /dev/fastrpc-adsp-secure -d adsp -s -R /usr/share/qcom/sdm670/Xiaomi/pyxis >/dev2/null 2>&1 </dev2/null
+	sleep 1
+  done ) &
+exec /talos-init

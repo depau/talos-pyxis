@@ -1,0 +1,15 @@
+--- a/blkid/probe.go	2026-12-08 14:51:25.656806844 +0100
++++ b/blkid/probe.go	2026-12-08 14:51:25.659302726 +0100
+@@ -84,6 +84,12 @@
+ 		(*out)[idx].PartitionOffset = part.Offset
+ 		(*out)[idx].PartitionSize = part.Size
+ 
++		// partitions smaller than the minimum probe size can't hold a recognizable filesystem;
++		// keep them in the partition list, but don't fail probing the whole disk on them
++		if part.Size < MinProbeSize {
++			continue
++		}
++
+ 		res, matched, err := i.probe(f, chain, offset+part.Offset, part.Size, options)
+ 		if err != nil {
+ 			return fmt.Errorf("error probing nested: %w", err)

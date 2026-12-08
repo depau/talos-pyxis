@@ -1,0 +1,22 @@
+--- a/internal/app/machined/pkg/controllers/block/internal/devsettle/devsettle.go	2026-12-08 14:51:25.892387953 +0100
++++ b/internal/app/machined/pkg/controllers/block/internal/devsettle/devsettle.go	2026-12-08 14:51:25.895363779 +0100
+@@ -15,6 +15,7 @@
+ 	"slices"
+ 	"strconv"
+ 	"strings"
++	"syscall"
+ 	"time"
+ 
+ 	"go.uber.org/zap"
+@@ -283,8 +284,9 @@
+ 	for _, name := range names {
+ 		contents, err := os.ReadFile(filepath.Join(s.sysfsRoot(), "module", name, "initstate"))
+ 		if err != nil {
+-			// built-in modules don't have initstate
+-			if errors.Is(err, fs.ErrNotExist) {
++			// built-in modules don't have initstate, and /sys/module also holds plain files
++			// (e.g. "compression" with CONFIG_MODULE_DECOMPRESS)
++			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+ 				continue
+ 			}
+ 

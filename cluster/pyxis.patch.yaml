@@ -1,0 +1,38 @@
+# Single-node test cluster on the phone itself (control plane that also runs pods).
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: "off"
+hostname: pyxis
+---
+# The USB Ethernet dongle (RTL8153, r8152) in USB host mode; usb0 is the RNDIS debug link, set on the cmdline.
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: lan
+selector:
+  match: link.driver == "r8152" || link.driver == "cdc_ether" || link.driver == "cdc_ncm" || link.driver == "ax88179_178a"
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: lan
+addresses:
+  - address: 192.168.3.209/24
+routes:
+  - gateway: 192.168.3.254
+---
+apiVersion: v1alpha1
+kind: ResolverConfig
+nameservers:
+  - address: 192.168.3.224
+  - address: 1.1.1.1
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets: [192.168.3.0/24]
+---
+# kubelet protectKernelDefaults expects these; Talos's own kernel has CONFIG_PANIC_ON_OOPS=y and panic=10.
+apiVersion: v1alpha1
+kind: SysctlConfig
+params:
+  kernel.panic_on_oops: "1"
+  kernel.panic: "10"

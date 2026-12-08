@@ -1,0 +1,92 @@
+diff -r a/drivers/gpu/drm/drm_client_modeset.c b/drivers/gpu/drm/drm_client_modeset.c
+--- a/drivers/gpu/drm/drm_client_modeset.c	2026-12-08 13:30:05.095614146 +0100
++++ b/drivers/gpu/drm/drm_client_modeset.c	2026-12-08 13:30:05.127019682 +0100
+@@ -23,6 +23,7 @@
+ #include <drm/drm_drv.h>
+ #include <drm/drm_edid.h>
+ #include <drm/drm_encoder.h>
++#include <drm/drm_framebuffer.h>
+ #include <drm/drm_print.h>
+ 
+ #include "drm_crtc_internal.h"
+@@ -30,6 +31,21 @@
+ 
+ #define DRM_CLIENT_MAX_CLONED_CONNECTORS	8
+ 
++/*
++ * Pixel rows kept free above and below the in-kernel clients' framebuffer (fbdev console), e.g. for
++ * a phone's notch and rounded corners: the framebuffer is sized smaller by both and the primary
++ * plane is placed below the top margin.
++ */
++unsigned int drm_client_fbdev_margin_top;
++module_param_named(fbdev_margin_top, drm_client_fbdev_margin_top, uint, 0444);
++MODULE_PARM_DESC(fbdev_margin_top, "Pixel rows kept free above the fbdev console");
++EXPORT_SYMBOL(drm_client_fbdev_margin_top);
++
++unsigned int drm_client_fbdev_margin_bottom;
++module_param_named(fbdev_margin_bottom, drm_client_fbdev_margin_bottom, uint, 0444);
++MODULE_PARM_DESC(fbdev_margin_bottom, "Pixel rows kept free below the fbdev console");
++EXPORT_SYMBOL(drm_client_fbdev_margin_bottom);
++
+ struct drm_client_offset {
+ 	int x, y;
+ };
+@@ -1086,6 +1102,19 @@
+ 		if (ret != 0)
+ 			goto out_state;
+ 
++		/* a framebuffer sized for the fbdev margins: place it between them */
++		if (mode_set->fb) {
++			struct drm_plane_state *plane_state = drm_atomic_get_new_plane_state(state, primary);
++			unsigned int margins = drm_client_fbdev_margin_top + drm_client_fbdev_margin_bottom;
++
++			if (margins && plane_state->rotation == DRM_MODE_ROTATE_0 &&
++			    mode_set->fb->height + margins <= plane_state->crtc_h) {
++				plane_state->crtc_y = drm_client_fbdev_margin_top;
++				plane_state->crtc_h -= margins;
++				plane_state->src_h = plane_state->crtc_h << 16;
++			}
++		}
++
+ 		/*
+ 		 * __drm_atomic_helper_set_config() sets active when a
+ 		 * mode is set, unconditionally clear it if we force DPMS off
+diff -r a/drivers/gpu/drm/drm_fb_helper.c b/drivers/gpu/drm/drm_fb_helper.c
+--- a/drivers/gpu/drm/drm_fb_helper.c	2026-12-08 13:30:05.160838256 +0100
++++ b/drivers/gpu/drm/drm_fb_helper.c	2026-12-08 13:30:05.193009548 +0100
+@@ -1488,6 +1488,12 @@
+ 		return -EAGAIN;
+ 	}
+ 
++	/* leave room for the configured margins (notches, rounded corners) */
++	if (sizes->fb_height > drm_client_fbdev_margin_top + drm_client_fbdev_margin_bottom) {
++		sizes->fb_height -= drm_client_fbdev_margin_top + drm_client_fbdev_margin_bottom;
++		sizes->surface_height -= drm_client_fbdev_margin_top + drm_client_fbdev_margin_bottom;
++	}
++
+ 	return 0;
+ }
+ 
+@@ -1851,7 +1857,10 @@
+ 
+ 	drm_dbg_kms(fb_helper->dev, "\n");
+ 
+-	drm_client_modeset_probe(&fb_helper->client, fb_helper->fb->width, fb_helper->fb->height);
++	/* the fbdev surface is smaller than the display by the margins; modes still have to fit */
++	drm_client_modeset_probe(&fb_helper->client, fb_helper->fb->width,
++				 fb_helper->fb->height + drm_client_fbdev_margin_top +
++				 drm_client_fbdev_margin_bottom);
+ 	drm_setup_crtcs_fb(fb_helper);
+ 	mutex_unlock(&fb_helper->lock);
+ 
+diff -r a/include/drm/drm_client.h b/include/drm/drm_client.h
+--- a/include/drm/drm_client.h	2026-12-08 13:30:05.037356249 +0100
++++ b/include/drm/drm_client.h	2026-12-08 13:30:05.066973311 +0100
+@@ -242,4 +242,7 @@
+ 	drm_for_each_connector_iter(connector, iter) \
+ 		if (connector->connector_type != DRM_MODE_CONNECTOR_WRITEBACK)
+ 
++extern unsigned int drm_client_fbdev_margin_top;
++extern unsigned int drm_client_fbdev_margin_bottom;
++
+ #endif
