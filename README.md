@@ -108,9 +108,31 @@ Outputs: `out/boot.img` (for `boot`) and `out/rootfs.sqsh` (for `rawdump`). Inpu
 
 ## Update
 
-With the phone's own cluster up, no cable is needed: `tools/pxflash.sh out/boot.img boot` and
+Talos and the kernel are both in these two images: an update is a rebuild (bump `versions.env`, `./build.sh`)
+and a flash. With the phone's own cluster up, no cable is needed: `tools/pxflash.sh out/boot.img boot` and
 `tools/pxflash.sh out/rootfs.sqsh rawdump` write from a privileged pod and verify from disk; then
 `talosctl reboot`, whose clean shutdown flushes the UFS write cache.
+
+Talos' own upgrade path (`talosctl upgrade`, and so tuppr's `TalosUpgrade`) runs the Talos installer image,
+which finds no bootloader it knows on this phone and stops before writing anything: don't point it at this node.
+Kubernetes upgrades (`talosctl upgrade-k8s`, tuppr's `KubernetesUpgrade`) only change the machine config and
+images, so they work as on any node.
+
+## Desktop
+
+`desktop/` puts a landscape desktop on the screen, run by the cluster on the phone itself
+(`kubectl apply -k desktop/deploy`; the image is built by GitHub Actions):
+
+- `compositor` (DaemonSet): sway on the panel with waybar as a black sidebar over the notch (clock, cluster
+  status, ambient light, workspaces), and a light-sensor sidecar that eases the backlight to the room.
+- `dashboard`: a small cluster dashboard (all nodes, pods, recent warnings, the phone's battery and light);
+  `kiosk-dashboard` shows it on workspace 1.
+- Apps are pods. They mount the compositor's runtime directory (`/var/run/desktop` on the host), connect to the
+  Wayland socket in it, and sway puts them on a workspace by `app_id` (`files/sway.conf`).
+  `kiosk-dashboard.yaml` is the pattern; `files/kiosk.py <app_id> <url>` turns any web app into one. GPU
+  access is `/dev/dri` with a privileged container.
+
+A screenshot: `grim` in the compositor's `sway` container (`WAYLAND_DISPLAY=wayland-1`).
 
 ## Debug link
 
