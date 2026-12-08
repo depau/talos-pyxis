@@ -33,7 +33,7 @@ flowchart LR
 - **Initramfs**: ABL can't load the full Talos initramfs, so `boot` holds a small one: Talos' own `/init`, kmod,
   busybox and the kernel modules. `initramfs/init` brings up the USB gadget (serial console + RNDIS), copies the
   Talos rootfs from the `rawdump` partition (128 MiB, unused by Android) and execs Talos.
-- **USB roles**: the port starts in device mode. If the PC stops answering on the USB link for 15 s, init switches
+- **USB roles**: the port starts in device mode. If the PC stops answering on the USB link for 5 s, init switches
   it to host mode so a USB Ethernet dongle enumerates. A reboot returns to device mode.
 - **Light sensor**: the aDSP sensor domain reads its registry through `hexagonrpcd`; its watchdog kills the aDSP
   if nobody serves it within ~40 s of boot, so init starts it (from an Alpine root in the rootfs) as soon as the
@@ -69,7 +69,8 @@ has built in; `cluster/pyxis.patch.yaml` sets them as sysctls.
 
 Needs clang/lld (LLVM 23), make, flex, bison, perl, Go (any; `GOTOOLCHAIN` fetches the pinned one), docker with
 arm64 emulation (binfmt), dtc, python3, zstd, cpio, squashfs-tools, curl, git and `mkbootimg`.
-The kernel build uses ccache when it is installed.
+The kernel build uses ccache when it is installed; `LLVM=-23` selects versioned LLVM binaries (`clang-23`, ...).
+GitHub Actions builds every push (artifacts) and attaches the images to releases for `v*` tags.
 
     ./build.sh                     # all stages; BUILD_DIR=... to build elsewhere (default ./build)
     ./build.sh kernel dtb initramfs image

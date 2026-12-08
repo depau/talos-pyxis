@@ -1,0 +1,69 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # The kernel is cross-built with clang (LLVM=1) and machined with Go; only two small Alpine steps run
+    # arm64 binaries (busybox, the light-sensor userland), through QEMU.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # release assets on tags
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 3G
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        # the kernel tree with debug info (BTF) takes ~8 GB
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler mkbootimg \
+            squashfs-tools zstd cpio ccache
+          curl -fsSL https://apt.llvm.org/llvm.sh -o llvm.sh
+          sudo bash llvm.sh
+          v=$(ls /usr/bin/clang-[0-9]* | sed 's/.*clang-//' | sort -n | tail -1)
+          sudo apt-get install -qy lld-$v llvm-$v
+          echo "LLVM=-$v" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable  # build.sh pins the toolchain through GOTOOLCHAIN
+          cache: false
+
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ hashFiles('versions.env', 'kernel/**') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ hashFiles('versions.env', 'kernel/**') }}-
+            ccache-
+
+      - name: Build
+        run: BUILD_DIR=$RUNNER_TEMP/build ./build.sh && ccache -s
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talos-pyxis-${{ github.sha }}
+          path: out/
+          compression-level: 0
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/boot.img
+            out/rootfs.sqsh
