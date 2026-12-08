@@ -26,7 +26,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ICONS = os.path.join(HERE, "..", "icons")
 PAGES = {"/": "dashboard.html", "/trmnl": "trmnl.html"}
 SA = "/var/run/secrets/kubernetes.io/serviceaccount"
-CACHE_S = 2.0
+# at most one collection per cluster this often, however many pages poll: a small control plane notices
+CACHE_S = 10.0
 # a page reloads itself when the pages change (a new image)
 PAGE_ID = hashlib.sha256(b"".join(open(os.path.join(HERE, p), "rb").read() for p in PAGES.values())).hexdigest()[:12]
 
@@ -104,12 +105,13 @@ class Cluster:
         }
 
     def collect(self):
-        nodes = [self.node_state(n) for n in self.api("/api/v1/nodes")["items"]]
-        pods = [pod_state(p) for p in self.api("/api/v1/pods")["items"]]
+        # resourceVersion=0: served from the API server's watch cache, not read through to etcd
+        nodes = [self.node_state(n) for n in self.api("/api/v1/nodes?resourceVersion=0")["items"]]
+        pods = [pod_state(p) for p in self.api("/api/v1/pods?resourceVersion=0")["items"]]
         for n in nodes:
             n["pods"] = sum(p["node"] == n["name"] and p["state"] != "stopped" for p in pods)
         recent = (datetime.now(timezone.utc) - timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%S")
-        events = [e for e in self.api("/api/v1/events?fieldSelector=type%3DWarning")["items"]
+        events = [e for e in self.api("/api/v1/events?fieldSelector=type%3DWarning&resourceVersion=0")["items"]
                   if (e.get("lastTimestamp") or e.get("eventTime") or "")[:19] >= recent]
         # about pods that still exist (rollouts leave warnings about the pods they replaced)
         names = {(p["namespace"], p["name"]) for p in pods}
