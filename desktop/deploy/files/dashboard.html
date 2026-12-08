@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pyxis</title>
+<style>
+  :root {
+    --bg: #07080b; --card: #12141b; --line: #1f2330; --fg: #eef0f6; --muted: #7b8294;
+    --ok: #3ddc84; --warn: #ffb020; --bad: #ff4d5e; --cpu: #8ab4ff; --mem: #c792ff; --disk: #5fd4d0; --bat: #3ddc84;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--fg); font-family: Inter, sans-serif; overflow: hidden; }
+  body { padding: 14px 16px; display: grid; gap: 12px; grid-template-rows: auto 1fr; }
+
+  header { display: flex; align-items: baseline; gap: 12px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+  .pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: #13261b; color: var(--ok); transition: all .5s; }
+  .pill.bad { background: #2a1216; color: var(--bad); }
+  .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+  main { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; min-height: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; min-height: 0; }
+  .card h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
+  .left { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+  .right { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+
+  .rings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .ring { position: relative; display: grid; place-items: center; }
+  .ring svg { width: 100%; max-width: 116px; transform: rotate(-90deg); }
+  .ring .track { stroke: var(--line); }
+  .ring .bar { transition: stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1); stroke-linecap: round; }
+  .ring .v { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+  .ring .v b { font-size: 21px; font-weight: 800; display: block; line-height: 1; }
+  .ring .v span { font-size: 10px; color: var(--muted); font-weight: 600; }
+  .label { margin-top: 2px; font-size: 11px; color: var(--muted); font-weight: 600; text-align: center; }
+  .bolt { color: var(--warn); animation: pulse 1.6s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: 1 } to { opacity: .35 } }
+
+  .pods { overflow: hidden; }
+  .counts { display: flex; gap: 14px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+  .counts b { color: var(--fg); font-size: 18px; margin-right: 4px; }
+  .list { display: grid; gap: 4px; }
+  .pod { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0;
+         animation: in .5s ease both; }
+  .pod .d { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); transition: background .5s; }
+  .pod.pending .d { background: var(--warn); animation: pulse .9s infinite alternate; }
+  .pod.bad .d { background: var(--bad); animation: pulse .5s infinite alternate; }
+  .pod.stopped { opacity: .45; }
+  .pod.stopped .d { background: var(--muted); }
+  .pod .ns { color: var(--muted); }
+  .pod .r { color: var(--muted); font-variant-numeric: tabular-nums; }
+  @keyframes in { from { opacity: 0; transform: translateX(-6px) } to { opacity: 1; transform: none } }
+
+  .light { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; }
+  .sun { position: relative; width: 84px; height: 84px; display: grid; place-items: center; }
+  .sun .glow { position: absolute; inset: 0; border-radius: 50%;
+               background: radial-gradient(circle, rgba(255,210,74,.55) 0%, rgba(255,210,74,0) 70%);
+               transition: transform 1.2s cubic-bezier(.22,1,.36,1), opacity 1.2s; }
+  .sun .core { width: 30px; height: 30px; border-radius: 50%; background: #ffd24a; box-shadow: 0 0 18px #ffd24a;
+               transition: background 1.2s, box-shadow 1.2s; }
+  .lux b { font-size: 34px; font-weight: 800; letter-spacing: -1px; }
+  .lux span { color: var(--muted); font-size: 12px; font-weight: 600; }
+  .lux .bl { margin-top: 6px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .lux .bl i { display: block; height: 100%; background: linear-gradient(90deg, #8f8150, #ffd24a); transition: width 1.2s; }
+
+  .events { overflow: hidden; }
+  .ev { font-size: 11px; color: var(--muted); padding: 4px 0; border-top: 1px solid var(--line); line-height: 1.35; }
+  .ev:first-of-type { border-top: none; }
+  .ev b { color: var(--warn); font-weight: 700; }
+  .empty { color: var(--muted); font-size: 12px; }
+  .err { color: var(--bad); font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name">pyxis</h1>
+  <span class="pill" id="ready">…</span>
+  <span class="meta" id="meta"></span>
+</header>
+<main>
+  <section class="left">
+    <div class="card"><div class="rings" id="rings"></div></div>
+    <div class="card pods">
+      <h2>Pods</h2>
+      <div class="counts" id="counts"></div>
+      <div class="list" id="pods"></div>
+    </div>
+  </section>
+  <section class="right">
+    <div class="card">
+      <h2>Ambient light</h2>
+      <div class="light">
+        <div class="sun"><div class="glow" id="glow"></div><div class="core" id="core"></div></div>
+        <div class="lux"><b id="lux">–</b> <span>lux</span>
+          <div><span id="bltext">backlight</span></div>
+          <div class="bl"><i id="bl" style="width:0"></i></div>
+        </div>
+      </div>
+    </div>
+    <div class="card events">
+      <h2>Warnings</h2>
+      <div id="events"></div>
+    </div>
+  </section>
+</main>
+<script>
+const C = 2 * Math.PI * 42;
+const rings = [
+  { id: "cpu", label: "CPU", color: "var(--cpu)" },
+  { id: "mem", label: "Memory", color: "var(--mem)" },
+  { id: "disk", label: "Storage", color: "var(--disk)" },
+  { id: "bat", label: "Battery", color: "var(--bat)" },
+];
+document.getElementById("rings").innerHTML = rings.map(r => `
+  <div><div class="ring">
+    <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42" fill="none" stroke-width="9"/>
+      <circle class="bar" id="${r.id}-bar" cx="50" cy="50" r="42" fill="none" stroke="${r.color}" stroke-width="9"
+              stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
+    <div class="v"><div><b id="${r.id}-v">–</b><span id="${r.id}-s"></span></div></div>
+  </div><div class="label">${r.label}</div></div>`).join("");
+
+const $ = id => document.getElementById(id);
+const gib = b => (b / 2 ** 30).toFixed(1);
+function ring(id, frac, value, sub) {
+  $(id + "-bar").style.strokeDashoffset = C * (1 - Math.max(0, Math.min(1, frac)));
+  $(id + "-v").textContent = value;
+  $(id + "-s").innerHTML = sub;
+}
+function uptime(s) {
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+async function tick() {
+  let s;
+  try { s = await (await fetch("/api/state", { cache: "no-store" })).json(); } catch { return; }
+  if (!s.cluster) return;
+  const c = s.cluster, allReady = c.ready === c.nodes;
+  $("name").textContent = c.name;
+  $("ready").textContent = `${c.ready}/${c.nodes} node${c.nodes === 1 ? "" : "s"} ready`;
+  $("ready").className = "pill" + (allReady ? "" : " bad");
+  $("meta").innerHTML = `${esc(c.os)} · Kubernetes ${esc(c.kubernetes)} · ${esc(s.phone.name)} up ${uptime(s.phone.uptime)}` +
+    (s.error ? ` · <span class="err">${esc(s.error)}</span>` : "");
+
+  ring("cpu", s.cpu.used / s.cpu.total, Math.round(100 * s.cpu.used / s.cpu.total) + "%", ` of ${s.cpu.total} cores`);
+  ring("mem", s.memory.used / s.memory.total, gib(s.memory.used), ` / ${gib(s.memory.total)} GiB`);
+  ring("disk", s.disk.total ? s.disk.used / s.disk.total : 0, gib(s.disk.used), ` / ${gib(s.disk.total)} GiB`);
+  const b = s.battery;
+  ring("bat", b.percent / 100, b.percent + "%", b.plugged ? ' <span class="bolt">⚡</span>' : "");
+
+  const n = k => s.pods.filter(p => p.state === k).length;
+  $("counts").innerHTML = `<div><b>${n("ok")}</b>healthy</div><div><b>${n("pending")}</b>starting</div><div><b>${n("bad")}</b>failing</div>`;
+  const order = { bad: 0, pending: 1, ok: 2, stopped: 3 };
+  const pods = [...s.pods].sort((a, b) => order[a.state] - order[b.state] || a.namespace.localeCompare(b.namespace)).slice(0, 9);
+  $("pods").innerHTML = pods.map(p => `<div class="pod ${p.state}"><i class="d"></i>
+      <div><span class="ns">${esc(p.namespace)}/</span>${esc(p.name)}</div>
+      <div class="r">${esc(p.reason || p.ready)}${p.restarts ? " ↻" + p.restarts : ""}</div></div>`).join("");
+
+  if (s.light) {
+    const l = s.light.lux, f = Math.min(1, Math.log10(1 + l) / Math.log10(2001));
+    $("lux").textContent = l < 10 ? l.toFixed(1) : Math.round(l);
+    $("glow").style.transform = `scale(${0.35 + 0.9 * f})`;
+    $("glow").style.opacity = 0.25 + 0.75 * f;
+    $("core").style.background = f < 0.25 ? "#6b6040" : "#ffd24a";
+    $("core").style.boxShadow = `0 0 ${6 + 30 * f}px #ffd24a`;
+    $("bl").style.width = s.light.brightness + "%";
+    $("bltext").textContent = `backlight ${s.light.brightness}% · ${s.light.level}`;
+  }
+
+  $("events").innerHTML = s.events.length
+    ? s.events.map(e => `<div class="ev"><b>${esc(e.reason)}</b> ${esc(e.object)}: ${esc(e.message)}</div>`).join("")
+    : '<div class="empty">None. All quiet.</div>';
+}
+tick();
+setInterval(tick, 2000);
+</script>
+</body>
+</html>

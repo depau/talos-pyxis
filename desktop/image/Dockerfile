@@ -2,7 +2,7 @@
 # Code and configuration come from ConfigMaps (desktop/deploy), so they change without rebuilding this.
 FROM alpine:3.23
 RUN apk add --no-cache \
-	sway waybar swaybg foot xkeyboard-config \
+	sway waybar swaybg foot grim xkeyboard-config \
 	font-inter font-awesome-free font-noto-emoji \
 	mesa-dri-gallium mesa-egl mesa-gbm mesa-gles \
 	libssc \

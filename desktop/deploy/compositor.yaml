@@ -1,0 +1,53 @@
+# sway (+ waybar as its bar) on the panel, and the light sensor driving the backlight.
+# Apps are other pods: they mount the runtime directory (/var/run/desktop on the host) and connect to the
+# Wayland socket in it; sway places them on a workspace by app_id (files/sway.conf).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: compositor
+spec:
+  selector:
+    matchLabels: { app: compositor }
+  template:
+    metadata:
+      labels: { app: compositor }
+    spec:
+      hostNetwork: true  # the light sensor talks QRTR; the bar reaches the dashboard through cluster DNS
+      dnsPolicy: ClusterFirstWithHostNet
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: sway
+          image: desktop
+          # session bus for waybar (it exits without one)
+          command: [dbus-run-session, sway, --config, /etc/desktop/sway.conf]
+          env:
+            - { name: XDG_RUNTIME_DIR, value: /run/desktop }
+            - { name: XDG_CONFIG_HOME, value: /etc/desktop/xdg }  # waybar's config
+            - { name: LIBSEAT_BACKEND, value: noop }               # root with the devices mounted: no seat manager
+          securityContext: { privileged: true }
+          volumeMounts:
+            - { name: dev, mountPath: /dev }
+            - { name: udev, mountPath: /run/udev, readOnly: true }
+            - { name: run, mountPath: /run/desktop }
+            - { name: files, mountPath: /etc/desktop }
+        - name: light
+          image: desktop
+          command: [python3, -u, /etc/desktop/als.py]
+          securityContext: { privileged: true }  # backlight in sysfs
+          volumeMounts:
+            - { name: run, mountPath: /run/desktop }
+            - { name: files, mountPath: /etc/desktop }
+      volumes:
+        - { name: dev, hostPath: { path: /dev } }
+        - { name: udev, hostPath: { path: /run/udev } }
+        - { name: run, hostPath: { path: /var/run/desktop, type: DirectoryOrCreate } }
+        - name: files
+          configMap:
+            name: desktop-files
+            defaultMode: 0755
+            items:
+              - { key: sway.conf, path: sway.conf }
+              - { key: waybar.jsonc, path: xdg/waybar/config.jsonc }
+              - { key: waybar.css, path: xdg/waybar/style.css }
+              - { key: status.sh, path: status.sh }
+              - { key: als.py, path: als.py }

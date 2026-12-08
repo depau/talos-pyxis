@@ -1,0 +1,44 @@
+# An app on the phone's screen, and the pattern for others: mount the compositor's runtime directory, find its
+# Wayland socket, run with the app_id sway assigns to a workspace (files/sway.conf). If the compositor restarts,
+# the app loses its connection, exits and is restarted with the new socket.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kiosk-dashboard
+spec:
+  strategy:
+    type: Recreate  # one window per app: a rolling update would tile old and new side by side
+  selector:
+    matchLabels: { app: kiosk-dashboard }
+  template:
+    metadata:
+      labels: { app: kiosk-dashboard }
+    spec:
+      containers:
+        - name: kiosk
+          image: desktop
+          command:
+            - sh
+            - -c
+            - |
+              until WAYLAND_DISPLAY=$(ls /run/desktop | grep -m1 '^wayland-[0-9]*$'); do sleep 2; done
+              export WAYLAND_DISPLAY
+              exec dbus-run-session python3 /etc/desktop/kiosk.py pyxis.dashboard http://dashboard.desktop.svc.cluster.local/
+          env:
+            - { name: XDG_RUNTIME_DIR, value: /run/desktop }
+            - { name: GDK_BACKEND, value: wayland }
+            # WebKit's bubblewrap sandbox needs user namespaces the container doesn't give it
+            - { name: WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS, value: "1" }
+          securityContext: { privileged: true }  # GPU (/dev/dri)
+          volumeMounts:
+            - { name: run, mountPath: /run/desktop }
+            - { name: dri, mountPath: /dev/dri }
+            - { name: files, mountPath: /etc/desktop }
+      volumes:
+        - { name: run, hostPath: { path: /var/run/desktop, type: DirectoryOrCreate } }
+        - { name: dri, hostPath: { path: /dev/dri } }
+        - name: files
+          configMap:
+            name: desktop-files
+            items:
+              - { key: kiosk.py, path: kiosk.py }

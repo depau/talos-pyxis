@@ -1,0 +1,24 @@
+# The phone's on-screen desktop: `kubectl apply -k desktop/deploy` against the phone's own cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: desktop
+resources:
+  - namespace.yaml
+  - compositor.yaml
+  - dashboard.yaml
+  - kiosk-dashboard.yaml
+images:
+  - name: desktop
+    newName: ghcr.io/depau/talos-pyxis/desktop
+    newTag: latest
+configMapGenerator:
+  - name: desktop-files
+    files:
+      - files/sway.conf
+      - files/waybar.jsonc
+      - files/waybar.css
+      - files/status.sh
+      - files/als.py
+      - files/kiosk.py
+      - files/dashboard.py
+      - files/dashboard.html
