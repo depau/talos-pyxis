@@ -159,9 +159,12 @@ routes are lost at every reboot, so an app sets them when it starts. Routing fou
 
 ```sh
 A() { amixer -c0 -q cset "name=$1" "$2"; }
-# speaker (TAS2562): play on hw:0,0, 48 kHz
+# speaker (TAS2562): play on hw:0,0, 48 kHz. Amp Gain goes up to 28 for a louder speaker
 A 'ASI1 Sel' Left; A 'Amp Gain Volume' 12; A 'Digital Volume Control' 110
 A 'PRI_MI2S_RX Audio Mixer MultiMedia1' 1
+# earpiece (top, by the camera): play on hw:0,1
+A 'LPI_MI2S_RX_0 Audio Mixer MultiMedia2' 1; A 'Digital RX1 MIX1 INP1' RX1; A 'Analog RDAC2 MUX' RX1
+A 'Analog EAR_S' Switch; A 'Digital RX1 Digital Volume' 84
 # microphones: capture on hw:0,2, channel 0 bottom mic (ADC1), channel 1 top mic (ADC2 from INP3)
 A 'Digital CIC1 MUX' AMIC; A 'Digital CIC2 MUX' AMIC; A 'Analog ADC2 MUX' INP3
 A 'Analog ADC1 Volume' 8; A 'Analog ADC2 Volume' 8
