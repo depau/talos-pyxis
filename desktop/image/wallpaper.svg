@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="540" viewBox="0 0 1170 540">
+<!-- Fallback for empty workspaces: the Kubernetes helm on black, dimmed for an OLED that is on all day. -->
+<rect width="1170" height="540" fill="#000"/>
+<g opacity="0.55">
+<polygon points="617,178 688.93,212.64 706.69,290.47 656.92,352.89 577.08,352.89 527.31,290.47 545.07,212.64" fill="#326ce5" stroke="#326ce5" stroke-width="20.24" stroke-linejoin="round"/>
+<g fill="none" stroke="#fff" stroke-width="10.12" stroke-linecap="round">
+<circle cx="617" cy="270" r="43.24"/><line x1="617" y1="255.28" x2="617" y2="203.76"/><line x1="628.51" y1="260.82" x2="668.79" y2="228.7"/><line x1="631.35" y1="273.28" x2="681.58" y2="284.74"/><line x1="623.39" y1="283.26" x2="645.74" y2="329.68"/><line x1="610.61" y1="283.26" x2="588.26" y2="329.68"/><line x1="602.65" y1="273.28" x2="552.42" y2="284.74"/><line x1="605.49" y1="260.82" x2="565.21" y2="228.7"/>
+</g>
+<circle cx="617" cy="270" r="11.04" fill="#fff"/>
+</g>
+</svg>

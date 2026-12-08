@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>trmnl</title>
+<style>
+* { margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #000; cursor: none; }
+body { display: grid; place-items: center; }
+img { max-width: 100%; max-height: 100%; object-fit: contain; transition: opacity .6s ease; }
+#err { position: fixed; bottom: 8px; right: 12px; font: 12px "DejaVu Sans Mono", monospace; color: #ff3b30; }
+</style>
+</head>
+<body>
+<img id="screen" alt="">
+<div id="err"></div>
+<script>
+// The dashboard server polls the TRMNL server like a device does; show its latest screen, fading the new
+// one in once it has loaded.
+const img = document.getElementById("screen"), err = document.getElementById("err");
+let page, version;
+async function tick() {
+  let s;
+  try { s = await (await fetch("/api/trmnl")).json(); } catch (e) { err.textContent = "unreachable"; return; }
+  if ((page ??= s.page) !== s.page) return location.reload();  // a new version was deployed
+  err.textContent = s.error || "";
+  if (!s.version || s.version === version) return;
+  version = s.version;
+  const next = new Image();
+  next.onload = () => { img.style.opacity = 0; setTimeout(() => { img.src = next.src; img.style.opacity = 1; }, 600); };
+  next.src = `/trmnl/image?v=${version}`;
+}
+tick();
+setInterval(tick, 5000);
+</script>
+</body>
+</html>

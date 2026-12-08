@@ -1,5 +1,14 @@
-# Everything the phone's desktop pods run: compositor + bar, light-sensor daemon, web kiosk, dashboard.
-# Code and configuration come from ConfigMaps (desktop/deploy), so they change without rebuilding this.
+# Everything the phone's desktop pods run: compositor + bar, light-sensor daemon, web kiosk, dashboards and a
+# TRMNL client (app/, in /usr/share/pyxis-desktop), the icons and an icon font for the bar, and the wallpaper.
+# The compositor's configuration comes from the deployment.
+
+# icon font and wallpaper, from their sources
+FROM alpine:3.23 AS assets
+RUN apk add --no-cache python3 py3-fonttools rsvg-convert
+COPY icons /src/icons
+COPY wallpaper.svg /src/
+RUN python3 /src/icons/font.py /PyxisIcons.ttf && rsvg-convert -w 2340 -h 1080 /src/wallpaper.svg -o /wallpaper.png
+
 FROM alpine:3.23
 RUN apk add --no-cache \
 	sway waybar swaybg foot grim xkeyboard-config \
@@ -7,3 +16,8 @@ RUN apk add --no-cache \
 	mesa-dri-gallium mesa-egl mesa-gbm mesa-gles \
 	libssc \
 	python3 py3-gobject3 gtk+3.0 webkit2gtk-4.1 dbus
+COPY --from=assets /PyxisIcons.ttf /usr/share/fonts/pyxis/
+COPY --from=assets /wallpaper.png /usr/share/pyxis-desktop/
+COPY icons/*.svg /usr/share/pyxis-desktop/icons/
+COPY app /usr/share/pyxis-desktop/app
+RUN fc-cache -f /usr/share/fonts/pyxis

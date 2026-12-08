@@ -137,17 +137,19 @@ local builds from a privileged pod; then `talosctl reboot`.
 
 ## Desktop
 
-`desktop/` puts a landscape desktop on the screen, run by the cluster on the phone itself
-(`kubectl apply -k desktop/deploy`; the image is built by GitHub Actions):
+`desktop/image` is the image of a landscape touch desktop for the screen (built by GitHub Actions as
+`ghcr.io/depau/talos-pyxis/desktop:<commit>`). It has sway, waybar and a WebKit kiosk, plus the apps in
+`/usr/share/pyxis-desktop/app`:
 
-- `compositor` (DaemonSet): sway on the panel with waybar as a black sidebar over the notch (clock, cluster
-  status, ambient light, workspaces), and a light-sensor sidecar that eases the backlight to the room.
-- `dashboard`: a small cluster dashboard (all nodes, pods, recent warnings, the phone's battery and light);
-  `kiosk-dashboard` shows it on workspace 1.
-- Apps are pods. They mount the compositor's runtime directory (`/var/run/desktop` on the host), connect to the
-  Wayland socket in it, and sway puts them on a workspace by `app_id` (`files/sway.conf`).
-  `kiosk-dashboard.yaml` is the pattern; `files/kiosk.py <app_id> <url>` turns any web app into one. GPU
-  access is `/dev/dri` with a privileged container.
+- `als.py`: eases the backlight to the ambient light sensor (host network for QRTR, privileged for sysfs).
+- `kiosk.py <app_id> <title>=<url>...`: web pages as windows of one process; sway places them by title.
+- `dashboard.py`: cluster dashboards (`/?cluster=<name>`; several clusters, each with its own API server and
+  token) and a TRMNL client (`/trmnl`), which polls a TRMNL server like a device does.
+
+Also an icon font, "Pyxis Icons" (`desktop/image/icons`: workspace icons for text-only places like waybar), and
+a Kubernetes wallpaper for empty workspaces. The deployment that runs it (compositor DaemonSet, dashboard,
+kiosk, their configuration) lives with the cluster's other apps; apps are pods that mount the compositor's
+runtime directory (`/var/run/desktop` on the host) and connect to its Wayland socket.
 
 A screenshot: `grim` in the compositor's `sway` container (`WAYLAND_DISPLAY=wayland-1`).
 

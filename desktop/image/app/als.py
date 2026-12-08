@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ambient light -> backlight, eased; publishes the reading for the sidebar and the dashboard.
+"""Ambient light -> backlight, eased; the latest reading and level go to /run/desktop/lux.json.
 
 The light sensor sits behind the aDSP sensor core: ssccli (libssc) streams its readings over QRTR, which
 needs the host network namespace. It reports on change, so ssccli is restarted after a quiet spell to get a
@@ -60,7 +60,6 @@ def publish(lux, brightness):
     pct = round(100 * brightness / MAX)
     level = level_for(lux)
     write_json("lux.json", {"lux": round(lux, 1), "level": level, "brightness": pct})
-    write_json("lux-bar.json", {"text": "\uf185", "class": level, "percentage": pct})
 
 
 def readings():

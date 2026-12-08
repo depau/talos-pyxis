@@ -26,7 +26,9 @@ section > .lb { display: block; padding-bottom: 8px; border-bottom: 1px solid va
 
 /* header */
 header { grid-column: 1 / 3; display: flex; align-items: center; gap: 22px; border-bottom: 1px solid var(--line); }
-header h1 { font: 800 16px/1 var(--sans); letter-spacing: .3em; text-transform: uppercase; margin-right: 6px; }
+header h1 { font: 800 16px/1 var(--sans); letter-spacing: .3em; text-transform: uppercase; margin-right: 6px;
+            display: flex; align-items: center; gap: 12px; }
+header h1 svg { width: 22px; height: 22px; }
 header dl { display: flex; align-items: baseline; gap: 7px; }
 header dd { font: 400 14px/1 var(--mono); margin-right: 12px; }
 header .right { margin-left: auto; }
@@ -66,19 +68,12 @@ aside { display: flex; flex-direction: column; min-width: 0; border-left: 1px so
 .none { font: 400 14px/1 var(--mono); color: var(--unlit); padding: 7px 0; }
 .grow { flex: 1; min-height: 0; overflow: hidden; }
 
-/* this phone */
-main { display: flex; flex-direction: column; min-height: 0; }
-.phone { margin-top: auto; display: grid; grid-template-columns: 120px 120px 1fr; column-gap: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
-.phone b { display: block; font: 400 26px/1 var(--mono); letter-spacing: -.03em; margin: 7px 0 4px; }
-.phone b i { font: 400 14px/1 var(--mono); font-style: normal; color: var(--dim); margin-left: 3px; letter-spacing: 0; }
-.phone .s { font: 400 11px/1 var(--mono); color: var(--dim); text-transform: uppercase; }
-.phone .bar { margin-top: 9px; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1 id="cluster">cluster</h1>
+  <h1><span id="logo"></span><span id="cluster">cluster</span></h1>
   <dl><dt class="lb">Talos</dt><dd id="os">–</dd></dl>
   <dl><dt class="lb">Kubernetes</dt><dd id="k8s">–</dd></dl>
   <span id="err" class="err"></span>
@@ -99,11 +94,6 @@ main { display: flex; flex-direction: column; min-height: 0; }
       <tbody id="nodes"></tbody>
     </table>
   </section>
-  <div class="phone">
-    <div><span class="lb">Battery</span><b id="bat">–</b><span class="s" id="batst"></span></div>
-    <div><span class="lb">Light</span><b id="lux">–</b><span class="s" id="luxst"></span></div>
-    <div><span class="lb">Backlight</span><b id="bl">–</b><div class="bar" id="blbar"><div class="fill"></div></div></div>
-  </div>
 </main>
 
 <aside>
@@ -169,14 +159,20 @@ function cell(r) {
   return `<td class="${level(f)}">${r.total ? Math.round(100 * f) + "%" : "–"}</td>`;
 }
 
-let page;
+let page, logo;
 async function tick() {
   let s;
-  try { s = await (await fetch("/api/state")).json(); } catch (e) { $("err").textContent = "dashboard unreachable"; return; }
+  try { s = await (await fetch("/api/state" + location.search)).json(); } catch (e) { $("err").textContent = "dashboard unreachable"; return; }
   if (!s.cluster) { $("err").textContent = s.error || ""; return; }
   if ((page ??= s.page) !== s.page) return location.reload();  // a new version was deployed
   const c = s.cluster;
   $("cluster").textContent = c.name;
+  if (logo !== c.name) {
+    logo = c.name;
+    fetch(`/icons/${encodeURIComponent(c.name)}.svg`).then(r => r.ok ? r.text() : "").then(svg => $("logo").innerHTML = svg);
+  }
+  // never reached yet (e.g. no token yet): the name and the error, nothing else
+  if (!s.nodes) { $("err").textContent = "unreachable: " + (s.error || ""); return; }
   $("os").textContent = c.os.replace(/^Talos \((.*)\)$/, "$1");
   $("k8s").textContent = c.kubernetes;
   $("ready").textContent = `${c.ready}/${c.nodes}`;
@@ -212,18 +208,6 @@ async function tick() {
       <span class="what"><span class="why" style="margin:0 8px 0 0">${esc(e.reason)}</span>${esc(e.object)}<span>${esc(e.message)}</span></span>
       <span></span></div>`).join("")
     : `<div class="none">No warnings.</div>`);
-
-  const b = s.battery;
-  $("bat").innerHTML = `${b.percent}<i>%</i>`;
-  $("bat").className = b.percent <= 15 && !b.plugged ? "w" : "";
-  // plugged in but not charging: the charger holds the battery at its voltage limit (dtb/mkabl.py)
-  $("batst").textContent = b.plugged && b.status === "Not charging" ? "Charge limit" : b.status;
-  if (s.light) {
-    $("lux").innerHTML = `${Math.round(s.light.lux)}<i>lx</i>`;
-    $("luxst").textContent = s.light.level;
-    $("bl").innerHTML = `${s.light.brightness}<i>%</i>`;
-    $("blbar").style.setProperty("--v", s.light.brightness);
-  }
 }
 
 tick();
