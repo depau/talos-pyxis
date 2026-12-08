@@ -33,14 +33,16 @@ k "gadget state $(cat /sys/class/udc/*/state 2>&1)"
 if grep -q pxhold /proc/cmdline; then k hold; while true; do sleep 3600; done; fi
 k "exec talos-init"
 mkdir -p /pxp /pxs && mount -t proc proc /pxp && mount -t sysfs sys /pxs
-# PC cable: the PC answers on 10.0.0.1 over RNDIS (console + debug shell). 15 s without it once usb0 is
-# configured (cable swapped for a USB Ethernet dongle; the gadget can't see VBUS go away): switch the
-# port to host mode so the dongle enumerates.
+# PC cable: the PC answers on 10.0.0.1 over RNDIS (console + debug shell). 5 missed pings in a row (~5 s) once
+# usb0 is configured (cable swapped for a USB Ethernet dongle; the gadget can't see VBUS go away): switch
+# the port to host mode so the dongle enumerates. Only a reboot switches it back.
 ( export PATH=/pxt; n=0
-  while [ $n -lt 3 ]; do sleep 5; ip addr show usb0 2>/dev2/null | grep -q 10.0.0.2 || continue
-	ping -c1 -W2 10.0.0.1 >/dev2/null 2>&1 && n=0 || n=$((n+1)); done
+  while [ $n -lt 5 ]; do
+	ip addr show usb0 2>/dev2/null | grep -q 10.0.0.2 || { sleep 1; continue; }
+	if ping -c1 -W1 10.0.0.1 >/dev2/null 2>&1; then n=0; sleep 1; else n=$((n+1)); fi
+  done
   for r in /pxs/class/usb_role/*/role; do echo host > $r; done
-  echo "TALOS-WRAP: no USB host for 15 s, switched the port to host mode" > /dev2/kmsg ) &
+  echo "TALOS-WRAP: no USB host for 5 s, switched the port to host mode" > /dev2/kmsg ) &
 umount /sys/kernel/config 2>/dev/null
 # Light sensor: the ADSP sensor PD reads its registry through hexagonrpcd and its watchdog kills the
 # ADSP if nobody serves it within ~40 s, so start it (from the Alpine root in the Talos rootfs) as
