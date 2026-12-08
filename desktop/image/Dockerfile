@@ -15,7 +15,7 @@ RUN apk add --no-cache \
 	font-inter font-awesome-free font-noto-emoji font-dejavu \
 	mesa-dri-gallium mesa-egl mesa-gbm mesa-gles \
 	libssc \
-	python3 py3-gobject3 gtk+3.0 webkit2gtk-4.1 dbus
+	python3 py3-gobject3 gtk+3.0 webkit2gtk-4.1 dbus tzdata
 COPY --from=assets /PyxisIcons.ttf /usr/share/fonts/pyxis/
 COPY --from=assets /wallpaper.png /usr/share/pyxis-desktop/
 COPY icons/*.svg /usr/share/pyxis-desktop/icons/
