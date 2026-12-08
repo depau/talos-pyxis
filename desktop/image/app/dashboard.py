@@ -150,7 +150,9 @@ class Trmnl:
         self.image, self.version, self.error = None, 0, None
 
     def get(self, url, headers=None):
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=30) as r:
+        # an own User-Agent: a server behind Cloudflare rejects Python's default one
+        headers = {"User-Agent": "pyxis-desktop-trmnl/1", **(headers or {})}
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
             return r.read()
 
     def poll(self):
