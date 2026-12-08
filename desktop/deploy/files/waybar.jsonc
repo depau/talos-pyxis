@@ -4,7 +4,7 @@
 {
 	"layer": "top",
 	"position": "left",
-	"width": 44,
+	"width": 64,  // ~8 mm: finger-sized
 	"spacing": 0,
 	"modules-left": ["clock", "custom/status", "custom/lux"],
 	"modules-right": ["sway/workspaces"],

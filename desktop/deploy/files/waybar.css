@@ -1,5 +1,6 @@
-/* Sidebar geometry (logical px at scale 2): 44 wide; the notch is 37.5 deep and 77 tall, centred (y 231-309);
-   the rounded corners on this side have a 48 px radius, so the top and bottom groups keep clear of them. */
+/* Sidebar geometry (logical px at scale 2, ~8 px per mm): 64 wide; the notch is 37.5 deep and 77 tall, centred
+   (y 231-309); the rounded corners on this side have a 48 px radius. The top group ends above the notch, the
+   workspace buttons (~52 px, finger-sized) start below it. */
 * {
 	font-family: "Inter", "Font Awesome 7 Free";
 	font-size: 13px;
@@ -15,7 +16,7 @@ window#waybar {
 
 #clock {
 	margin-top: 44px;
-	font-size: 15px;
+	font-size: 19px;
 	font-weight: 800;
 	color: #f2f3f7;
 }
@@ -26,8 +27,8 @@ window#waybar {
 }
 
 #custom-status {
-	margin-top: 14px;
-	font-size: 9px;
+	margin-top: 16px;
+	font-size: 11px;
 	color: #3ddc84;
 	animation-name: pulse;
 	animation-duration: 2.4s;
@@ -44,8 +45,8 @@ window#waybar {
 }
 
 #custom-lux {
-	margin-top: 10px;
-	font-size: 13px;
+	margin-top: 12px;
+	font-size: 17px;
 	color: #4b5363;
 	transition: color 800ms ease-in-out, text-shadow 800ms ease-in-out;
 }
@@ -55,20 +56,31 @@ window#waybar {
 #custom-lux.sun { color: #fff3b0; text-shadow: 0 0 8px #ffd24a; }
 
 #workspaces {
-	margin-bottom: 46px;
+	margin-bottom: 40px;
 }
 
 #workspaces button {
-	padding: 9px 0;
-	margin: 3px 5px;
+	padding: 16px 0;
+	margin: 4px 7px;
+	font-size: 19px;
 	color: #4a5153;
 	background: transparent;
-	border-radius: 12px;
+	border-radius: 16px;
 	transition: all 250ms ease-in-out;
+}
+/* no theme outlines or hover glow: on a touchscreen a tapped button stays "hovered" */
+#workspaces button, #workspaces button:hover {
+	box-shadow: none;
+	text-shadow: none;
+	outline: none;
+	background: transparent;
 }
 #workspaces button.focused {
 	background: #1f2324;
 	color: #e2e6e6;
+}
+#workspaces button:active {
+	background: #2a2f31;
 }
 #workspaces button.urgent {
 	color: #ff3b30;
