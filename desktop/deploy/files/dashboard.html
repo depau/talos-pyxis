@@ -216,7 +216,8 @@ async function tick() {
   const b = s.battery;
   $("bat").innerHTML = `${b.percent}<i>%</i>`;
   $("bat").className = b.percent <= 15 && !b.plugged ? "w" : "";
-  $("batst").textContent = b.status;
+  // plugged in but not charging: the charger holds the battery at its voltage limit (dtb/mkabl.py)
+  $("batst").textContent = b.plugged && b.status === "Not charging" ? "Charge limit" : b.status;
   if (s.light) {
     $("lux").innerHTML = `${Math.round(s.light.lux)}<i>lx</i>`;
     $("luxst").textContent = s.light.level;
