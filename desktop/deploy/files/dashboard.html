@@ -14,11 +14,11 @@
 * { margin: 0; box-sizing: border-box; }
 html, body { height: 100%; overflow: hidden; background: var(--ground); }
 body {
-  font: 400 13px/1.3 var(--sans); color: var(--ink); cursor: none;
+  font: 400 15px/1.3 var(--sans); color: var(--ink); cursor: none;
   padding: 14px 24px 16px 22px;
-  display: grid; grid-template: 28px 1fr / 590px 1fr; column-gap: 32px; row-gap: 14px;
+  display: grid; grid-template: 30px 1fr / 1fr 1fr; column-gap: 32px; row-gap: 14px;
 }
-.lb { font: 700 10px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.lb { font: 700 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
 .mono { font-family: var(--mono); }
 .c { color: var(--caution); } .w { color: var(--warning); } .z { color: var(--unlit); }
 section + section { margin-top: 18px; }
@@ -26,16 +26,16 @@ section > .lb { display: block; padding-bottom: 8px; border-bottom: 1px solid va
 
 /* header */
 header { grid-column: 1 / 3; display: flex; align-items: center; gap: 22px; border-bottom: 1px solid var(--line); }
-header h1 { font: 800 14px/1 var(--sans); letter-spacing: .3em; text-transform: uppercase; margin-right: 6px; }
+header h1 { font: 800 16px/1 var(--sans); letter-spacing: .3em; text-transform: uppercase; margin-right: 6px; }
 header dl { display: flex; align-items: baseline; gap: 7px; }
-header dd { font: 400 12px/1 var(--mono); margin-right: 12px; }
+header dd { font: 400 14px/1 var(--mono); margin-right: 12px; }
 header .right { margin-left: auto; }
-.err { color: var(--warning); font: 400 12px/1 var(--mono); }
+.err { color: var(--warning); font: 400 14px/1 var(--mono); }
 
 /* resources */
-.res { display: grid; grid-template-columns: 76px 64px 1fr 150px; align-items: center; column-gap: 14px; height: 34px; }
-.res .pct { font: 400 20px/1 var(--mono); text-align: right; letter-spacing: -.03em; }
-.res .abs { font: 400 12px/1 var(--mono); color: var(--dim); text-align: right; white-space: nowrap; }
+.res { display: grid; grid-template-columns: 84px 70px 1fr 150px; align-items: center; column-gap: 14px; height: 38px; }
+.res .pct { font: 400 23px/1 var(--mono); text-align: right; letter-spacing: -.03em; }
+.res .abs { font: 400 14px/1 var(--mono); color: var(--dim); text-align: right; white-space: nowrap; }
 .bar { position: relative; height: 4px; background: var(--line); }
 .bar .fill { height: 100%; width: calc(var(--v, 0) * 1%); background: var(--ink); transition: width .9s var(--ease), background .3s; }
 .bar.c .fill { background: var(--caution); } .bar.w .fill { background: var(--warning); }
@@ -43,36 +43,35 @@ header .right { margin-left: auto; }
 .bar i { position: absolute; top: -4px; width: 1px; height: 12px; background: var(--dim); left: calc(var(--v) * 1%); transition: left .9s var(--ease); }
 
 /* nodes */
-table { width: 100%; border-collapse: collapse; font: 400 12px/1 var(--mono); }
-th { font: 700 10px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--unlit); text-align: right; padding: 8px 0 6px; }
-td { padding: 7px 0; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font: 400 14px/1 var(--mono); }
+th { font: 700 11px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--unlit); text-align: right; padding: 8px 0 6px; }
+td { padding: 8px 0; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
-td.name { font: 600 13px/1 var(--sans); }
+td.name { font: 600 15px/1 var(--sans); }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); margin-right: 10px; vertical-align: 1px; }
 tr.down td { color: var(--warning); } tr.down .dot { background: var(--warning); }
 
 /* right column */
 aside { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--line); padding-left: 26px; margin-left: -8px; }
 .counts { display: grid; grid-template-columns: repeat(3, 1fr); padding-top: 4px; }
-.counts b { display: block; font: 400 30px/1 var(--mono); letter-spacing: -.04em; margin-top: 7px; transition: color .3s; }
+.counts b { display: block; font: 400 34px/1 var(--mono); letter-spacing: -.04em; margin-top: 7px; transition: color .3s; }
 .list { display: flex; flex-direction: column; }
-.row { display: grid; grid-template-columns: 44px 1fr auto; column-gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line);
-       font: 400 12px/1.2 var(--mono); animation: in .4s var(--ease); }
+.row { display: grid; grid-template-columns: 50px 1fr auto; column-gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line);
+       font: 400 14px/1.2 var(--mono); }
 .row:first-child { border-top: 0; }
 .row .t { color: var(--dim); }
 .row .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .row .what span { font-family: var(--sans); color: var(--dim); margin-left: 8px; }
 .row .why { font-weight: 700; }
-.none { font: 400 12px/1 var(--mono); color: var(--unlit); padding: 7px 0; }
-@keyframes in { from { opacity: 0; transform: translateY(-3px); } }
+.none { font: 400 14px/1 var(--mono); color: var(--unlit); padding: 7px 0; }
 .grow { flex: 1; min-height: 0; overflow: hidden; }
 
 /* this phone */
 main { display: flex; flex-direction: column; min-height: 0; }
 .phone { margin-top: auto; display: grid; grid-template-columns: 120px 120px 1fr; column-gap: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
-.phone b { display: block; font: 400 22px/1 var(--mono); letter-spacing: -.03em; margin: 7px 0 4px; }
-.phone b i { font: 400 12px/1 var(--mono); font-style: normal; color: var(--dim); margin-left: 3px; letter-spacing: 0; }
-.phone .s { font: 400 10px/1 var(--mono); color: var(--dim); text-transform: uppercase; }
+.phone b { display: block; font: 400 26px/1 var(--mono); letter-spacing: -.03em; margin: 7px 0 4px; }
+.phone b i { font: 400 14px/1 var(--mono); font-style: normal; color: var(--dim); margin-left: 3px; letter-spacing: 0; }
+.phone .s { font: 400 11px/1 var(--mono); color: var(--dim); text-transform: uppercase; }
 .phone .bar { margin-top: 9px; }
 </style>
 </head>
@@ -141,6 +140,8 @@ function since(iso) {
 
 // numbers ease to their new value, like the bars
 const shown = new Map();
+// lists change rarely: rebuilding them every poll would restart their transitions
+const html = (el, h) => { if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
 function count(el, to, fmt = Math.round) {
   const from = shown.get(el) ?? to, t0 = performance.now();
   shown.set(el, to);
@@ -186,11 +187,11 @@ async function tick() {
   resource("memory", s.memory, s.nodes, "GiB", v => (v / GiB).toFixed(1));
   resource("disk", s.disk, s.nodes, "GiB", v => (v / GiB).toFixed(v / GiB < 10 ? 1 : 0));
 
-  $("nodes").innerHTML = s.nodes.map(n => `<tr class="${n.ready ? "" : "down"}">
+  html($("nodes"), s.nodes.map(n => `<tr class="${n.ready ? "" : "down"}">
       <td class="name"><span class="dot"></span>${esc(n.name)}</td>
       ${n.ready ? cell(n.cpu) + cell(n.memory) + cell(n.disk) : "<td>–</td><td>–</td><td>–</td>"}
       <td>${n.pods}</td><td>${esc(n.kubelet)}</td>
-      <td>${n.ready ? "" : "down "}${n.since ? since(n.since) : ""}</td></tr>`).join("");
+      <td>${n.ready ? "" : "down "}${n.since ? since(n.since) : ""}</td></tr>`).join(""));
 
   const live = s.pods.filter(p => p.state !== "stopped");
   const by = st => live.filter(p => p.state === st);
@@ -200,17 +201,17 @@ async function tick() {
   count($("failing"), bad.length); $("failing").className = bad.length ? "w" : "z";
 
   const attention = [...bad, ...pending].slice(0, 4);
-  $("attention").innerHTML = attention.length ? attention.map(p => `<div class="row ${p.state === "bad" ? "w" : "c"}">
+  html($("attention"), attention.length ? attention.map(p => `<div class="row ${p.state === "bad" ? "w" : "c"}">
       <span class="t">${esc(p.ready)}</span>
       <span class="what">${esc(p.name)}<span>${esc(p.namespace)}</span></span>
       <span class="why">${esc(p.reason || p.phase)}${p.restarts ? " ↻" + p.restarts : ""}</span></div>`).join("")
-    : `<div class="none">All pods running.</div>`;
+    : `<div class="none">All pods running.</div>`);
 
-  $("events").innerHTML = s.events.length ? s.events.map(e => `<div class="row c">
+  html($("events"), s.events.length ? s.events.map(e => `<div class="row c">
       <span class="t">${hhmm(e.time)}</span>
       <span class="what"><span class="why" style="margin:0 8px 0 0">${esc(e.reason)}</span>${esc(e.object)}<span>${esc(e.message)}</span></span>
       <span></span></div>`).join("")
-    : `<div class="none">No warnings.</div>`;
+    : `<div class="none">No warnings.</div>`);
 
   const b = s.battery;
   $("bat").innerHTML = `${b.percent}<i>%</i>`;
