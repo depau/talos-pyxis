@@ -155,9 +155,8 @@ initramfs() {
 
 image() {
 	log "boot image"
-	mkbootimg --kernel "$K/arch/arm64/boot/Image.gz" --ramdisk "$B/initramfs.zst" --dtb "$B/pyxis-abl.dtb" \
-		--header_version 2 --pagesize 4096 --base 0 --kernel_offset 0x8000 --ramdisk_offset 0x1000000 \
-		--tags_offset 0x100 --cmdline "$CMDLINE" -o "$OUT/boot.img"
+	python3 "$REPO/boot/mkbootimg.py" "$K/arch/arm64/boot/Image.gz" "$B/initramfs.zst" "$B/pyxis-abl.dtb" \
+		"$CMDLINE" "$OUT/boot.img"
 	[ "$(stat -c %s "$OUT/boot.img")" -le 134217728 ] || { echo "boot.img larger than the boot partition" >&2; exit 1; }
 	ls -la "$OUT"
 }

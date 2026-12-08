@@ -68,7 +68,7 @@ has built in; `cluster/pyxis.patch.yaml` sets them as sysctls.
 ## Build
 
 Needs clang/lld (LLVM 23), make, flex, bison, perl, Go (any; `GOTOOLCHAIN` fetches the pinned one), docker with
-arm64 emulation (binfmt), dtc, python3, zstd, cpio, squashfs-tools, curl, git and `mkbootimg`.
+arm64 emulation (binfmt), dtc, python3, zstd, cpio, squashfs-tools, curl and git.
 The kernel build uses ccache when it is installed; `LLVM=-23` selects versioned LLVM binaries (`clang-23`, ...).
 GitHub Actions builds every push (artifacts) and attaches the images to releases for `v*` tags.
 
