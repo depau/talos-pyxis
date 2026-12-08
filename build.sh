@@ -96,7 +96,8 @@ machined() {
 
 dtb() {
 	log "dtb"
-	python3 "$REPO/dtb/mkabl.py" "$K/arch/arm64/boot/dts/qcom/sdm710-xiaomi-pyxis.dtb" \
+	# the kernel tree's dtc: the same release on every build host (mkabl.py)
+	DTC=$K/scripts/dtc/dtc python3 "$REPO/dtb/mkabl.py" "$K/arch/arm64/boot/dts/qcom/sdm710-xiaomi-pyxis.dtb" \
 		"$REPO/dtb/overlay-symbols.txt" "$B/pyxis-abl.dtb"
 }
 
