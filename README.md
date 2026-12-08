@@ -151,6 +151,27 @@ local builds from a privileged pod; then `talosctl reboot`.
 
 A screenshot: `grim` in the compositor's `sway` container (`WAYLAND_DISPLAY=wayland-1`).
 
+## Audio
+
+ALSA card 0 (`sdm660 - Xiaomi Mi 9 Lite`) works through the aDSP; a pod needs `/dev/snd` (privileged). The mixer
+routes are lost at every reboot, so an app sets them when it starts. Routing found with nura's pyxis profile
+(`alsa-ucm-conf-qcom-sdm670`, which only covers calls) and tested by recording the speaker:
+
+```sh
+A() { amixer -c0 -q cset "name=$1" "$2"; }
+# speaker (TAS2562): play on hw:0,0, 48 kHz
+A 'ASI1 Sel' Left; A 'Amp Gain Volume' 12; A 'Digital Volume Control' 110
+A 'PRI_MI2S_RX Audio Mixer MultiMedia1' 1
+# microphones: capture on hw:0,2, channel 0 bottom mic (ADC1), channel 1 top mic (ADC2 from INP3)
+A 'Digital CIC1 MUX' AMIC; A 'Digital CIC2 MUX' AMIC; A 'Analog ADC2 MUX' INP3
+A 'Analog ADC1 Volume' 8; A 'Analog ADC2 Volume' 8
+A 'Digital DEC1 MUX' ADC1; A 'Digital DEC2 MUX' ADC2
+A 'MultiMedia3 Mixer LPI_MI2S_TX_3' 1
+```
+
+The speaker is loud in the mics (about 15 dB over the room at -20 dBFS): playing while listening needs echo
+cancellation.
+
 ## Debug link
 
 On the PC cable the phone is a USB gadget: serial console (`/dev/ttyACM*`, `tools/pxsh.py`) and RNDIS. Give the
