@@ -36,3 +36,15 @@ kind: SysctlConfig
 params:
   kernel.panic_on_oops: "1"
   kernel.panic: "10"
+---
+# The image `talosctl upgrade` and tuppr version-swap, and the one Talos would run to install itself if it ever
+# found no installation on sda. Talos' own installer would write a new partition table there, over the phone's
+# bootloader partitions; this one only does upgrades and refuses to install (installer/).
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: ghcr.io/depau/talos-pyxis/installer:v1.14.7
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "/dev/sda"
+  wipe: false

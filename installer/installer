@@ -1,0 +1,84 @@
+#!/bin/sh
+# Talos "installer" for the Xiaomi Mi 9 Lite (pyxis). `talosctl upgrade --image` and tuppr run
+# `/bin/installer install --upgrade=true --disk=... [flags]` from the upgrade image, privileged with the host's
+# /dev; then the node reboots. Talos' own installer would look for GRUB or systemd-boot on the system disk, which
+# this phone doesn't have: the phone's bootloader boots the `boot` partition, whose initramfs loads the rootfs
+# from `rawdump` into RAM. So this one writes the two images there, verifies them from the disk, and puts the
+# previous contents back if anything fails. Fresh installs are done with fastboot (README).
+set -eu
+SRC=/usr/install/pyxis
+BACKUP=/var/tmp/pyxis-backup
+
+log() { echo "pyxis-installer: $*"; }
+die() { log "error: $*" >&2; exit 1; }
+
+case "${1:-}" in
+	install) shift ;;
+	-h | --help | help | "") echo "usage: installer install --upgrade=true [Talos installer flags, ignored]"; exit 0 ;;
+	*) die "unknown command $1" ;;
+esac
+upgrade=
+for a in "$@"; do
+	case "$a" in --upgrade | --upgrade=true) upgrade=1 ;; esac
+done
+[ -n "$upgrade" ] || die "only upgrades are supported; install with fastboot (see the README)"
+# the bootloader applies the stock DTBO, whose root compatible (qcom,sdm670-mtp) replaces ours; its model names
+# the board
+{ tr '\0' '\n' < /sys/firmware/devicetree/base/compatible | grep -qx 'xiaomi,pyxis' ||
+	tr '\0' '\n' < /sys/firmware/devicetree/base/model | grep -qi 'pyxis'; } ||
+	die "this image is for the Xiaomi Mi 9 Lite (pyxis) only"
+
+# partitions by GPT name, never by number: the boot image is on another UFS LUN than the Talos disk
+part() {
+	set -- $(grep -lx "PARTNAME=$1" /sys/class/block/*/uevent)
+	[ $# -eq 1 ] || die "expected one partition named $1, found $#"
+	basename "$(dirname "$1")"
+}
+
+# sha256 of the first $2 bytes of block device $1, read past the page cache
+disk_sum() {
+	dd if="/dev/$1" bs=4096 count=$(($2 / 4096)) iflag=direct 2>/dev/null | sha256sum | cut -d' ' -f1
+}
+
+set -- "rootfs.sqsh $(part rawdump)" "boot.img $(part boot)"
+for p in "$@"; do
+	set -- $p
+	size=$(stat -c %s "$SRC/$1")
+	[ $((size % 4096)) -eq 0 ] || die "$1: size $size is not a multiple of 4096"
+	[ "$size" -le $(($(cat "/sys/class/block/$2/size") * 512)) ] || die "$1 doesn't fit in $2"
+done
+mkdir -p "$BACKUP"
+
+# write an image, then read it back from the disk
+put() {
+	dd if="$1" of="/dev/$2" bs=1M conv=fsync 2>/dev/null &&
+		[ "$(disk_sum "$2" "$(stat -c %s "$1")")" = "$(sha256sum < "$1" | cut -d' ' -f1)" ]
+}
+
+restore() {
+	for b in "$BACKUP"/*; do
+		[ -e "$b" ] || continue
+		dev=$(basename "$b")
+		if put "$b" "$dev"; then log "restored /dev/$dev"; else log "FAILED to restore /dev/$dev: reflash it with fastboot"; fi
+	done
+}
+
+trap '' INT TERM HUP  # a cancelled upgrade must not stop halfway through a write
+for p in "rootfs.sqsh $(part rawdump) rawdump" "boot.img $(part boot) boot"; do
+	set -- $p
+	size=$(stat -c %s "$SRC/$1")
+	if [ "$(disk_sum "$2" "$size")" = "$(sha256sum < "$SRC/$1" | cut -d' ' -f1)" ]; then
+		log "$3 (/dev/$2) is already up to date"
+		continue
+	fi
+	dd if="/dev/$2" of="$BACKUP/$2" bs=1M 2>/dev/null || die "can't back up /dev/$2"
+	log "writing $1 to $3 (/dev/$2)"
+	if ! put "$SRC/$1" "$2"; then
+		log "$3 doesn't read back what was written: putting the previous images back"
+		restore
+		exit 1
+	fi
+	log "$3 verified"
+done
+rm -rf "$BACKUP"
+log "done; the new images start at the next reboot"

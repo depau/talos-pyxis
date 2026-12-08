@@ -2,7 +2,8 @@
 # Build Talos for the Xiaomi Mi 9 Lite (pyxis): out/boot.img (kernel + DTB + wrapper initramfs, for the
 # `boot` partition) and out/rootfs.sqsh (Talos rootfs, for the `rawdump` partition). See README.md.
 #
-#   ./build.sh [stage...]     stages: fetch kernel machined dtb rootfs initramfs image (default: all)
+#   ./build.sh [stage...]     stages: fetch kernel machined dtb rootfs initramfs image (default: all), and
+#                             installer (the upgrade image, see the function)
 #
 # BUILD_DIR (default ./build) holds sources and intermediates; stages reuse what is already there.
 set -euo pipefail
@@ -160,6 +161,17 @@ image() {
 		"$CMDLINE" "$OUT/boot.img"
 	[ "$(stat -c %s "$OUT/boot.img")" -le 134217728 ] || { echo "boot.img larger than the boot partition" >&2; exit 1; }
 	ls -la "$OUT"
+}
+
+# Upgrade image for `talosctl upgrade` and tuppr (installer/). Not a default stage. INSTALLER_IMAGE: tags
+# (space-separated); PUSH=1 pushes them instead of loading the image into the local docker.
+installer() {
+	log "installer image"
+	local ctx=$B/installer-ctx tags=()
+	rm -rf "$ctx" && mkdir -p "$ctx"
+	cp "$REPO/installer/installer" "$REPO/installer/Dockerfile" "$OUT/boot.img" "$OUT/rootfs.sqsh" "$ctx/"
+	for t in ${INSTALLER_IMAGE:-talos-pyxis-installer}; do tags+=(-t "$t"); done
+	docker buildx build --platform linux/arm64 "${tags[@]}" $([ -n "${PUSH:-}" ] && echo --push || echo --load) "$ctx"
 }
 
 stages=("$@")

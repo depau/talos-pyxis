@@ -102,21 +102,36 @@ Outputs: `out/boot.img` (for `boot`) and `out/rootfs.sqsh` (for `rawdump`). Inpu
    debug link comes up: write the rootfs over it (`tools/pxput.sh out/rootfs.sqsh /pxt/rootfs.sqsh`, then
    `tools/pxn.sh 'dd if=/pxt/rootfs.sqsh of=/dev2/sda26 bs=1M conv=fsync'`; check that `sda26` is `rawdump`)
    and `tools/pxboot.sh`.
-4. Talos is in maintenance mode. Generate a config (`cluster/pyxis.patch.yaml` is the single-node one used here:
-   static LAN address on the dongle, the kubelet sysctls), apply it with `talosctl apply-config --insecure`,
-   then `talosctl bootstrap`. Talos formats STATE and EPHEMERAL on first use.
+4. Talos is in maintenance mode. Generate a config with `cluster/pyxis.patch.yaml` (the single-node one used
+   here: static LAN address on the dongle, the kubelet sysctls, and the install image below), apply it with
+   `talosctl apply-config --insecure`, then `talosctl bootstrap`. Talos formats STATE and EPHEMERAL on first use.
+   Keep the patch's `UnattendedInstallConfig`: with Talos' default installer image, a boot on which Talos found
+   no installation on sda would write a new partition table there, over the bootloader partitions.
 
 ## Update
 
-Talos and the kernel are both in these two images: an update is a rebuild (bump `versions.env`, `./build.sh`)
-and a flash. With the phone's own cluster up, no cable is needed: `tools/pxflash.sh out/boot.img boot` and
-`tools/pxflash.sh out/rootfs.sqsh rawdump` write from a privileged pod and verify from disk; then
-`talosctl reboot`, whose clean shutdown flushes the UFS write cache.
+Talos and the kernel are both in the two images, and `installer/` packs them as an upgrade image that Talos'
+upgrade API runs: CI publishes `ghcr.io/depau/talos-pyxis/installer` tagged with the Talos version
+(`v1.14.7`) and with the commit (`sha-<commit>`). So upgrades work as on any Talos node:
 
-Talos' own upgrade path (`talosctl upgrade`, and so tuppr's `TalosUpgrade`) runs the Talos installer image,
-which finds no bootloader it knows on this phone and stops before writing anything: don't point it at this node.
-Kubernetes upgrades (`talosctl upgrade-k8s`, tuppr's `KubernetesUpgrade`) only change the machine config and
-images, so they work as on any node.
+```
+talosctl -n <node> upgrade --image ghcr.io/depau/talos-pyxis/installer:v1.14.7
+```
+
+Talos pulls the image and runs its `/bin/installer` while the node keeps running. That writes `rootfs.sqsh` to
+`rawdump` and `boot.img` to `boot`, reads both back from the disk, and puts the previous contents back if either
+doesn't match (the upgrade then fails and the node keeps running unchanged). Then talosctl drains the node and
+reboots it into the new images. The running system is unaffected by the writes: the initramfs copies the rootfs
+into RAM at boot. `talosctl rollback` doesn't work here (it needs GRUB or systemd-boot); roll back by upgrading to
+the previous image (`sha-<commit>`).
+
+With [tuppr](https://tuppr.home-operations.com), a `TalosUpgrade` to `vX.Y.Z` swaps the tag of the node's install
+image (`UnattendedInstallConfig` in `cluster/pyxis.patch.yaml`), so it pulls `…/installer:vX.Y.Z`: that tag must
+have been built (bump `TALOS_VERSION` in `versions.env` and push). Kubernetes upgrades (`talosctl upgrade-k8s`,
+tuppr's `KubernetesUpgrade`) only change the machine config and images, as on any node.
+
+Without a registry, `tools/pxflash.sh out/boot.img boot` and `tools/pxflash.sh out/rootfs.sqsh rawdump` write
+local builds from a privileged pod; then `talosctl reboot`.
 
 ## Desktop
 
