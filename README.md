@@ -143,6 +143,7 @@ local builds from a privileged pod; then `talosctl reboot`.
 
 - `als.py`: eases the backlight to the ambient light sensor (host network for QRTR, privileged for sysfs).
 - `kiosk.py <app_id> <title>=<url>...`: web pages as windows of one process; sway places them by title.
+- `slideshow.py [seconds]`: shows the next workspace when none was switched to for a while (run from sway).
 - `dashboard.py`: cluster dashboards (`/?cluster=<name>`; several clusters, each with its own API server and
   token) and a TRMNL client (`/trmnl`), which polls a TRMNL server like a device does.
 
