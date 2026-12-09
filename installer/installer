@@ -28,11 +28,18 @@ done
 	tr '\0' '\n' < /sys/firmware/devicetree/base/model | grep -qi 'pyxis'; } ||
 	die "this image is for the Xiaomi Mi 9 Lite (pyxis) only"
 
-# partitions by GPT name, never by number: the boot image is on another UFS LUN than the Talos disk
+# Partitions by GPT name, never by number: the boot image is on another UFS LUN than the Talos disk. The names
+# come from the GPT itself: the kernel's PARTNAME is gone for partitions re-added through BLKPG, as Talos does on
+# its disk when it provisions volumes.
 part() {
-	set -- $(grep -lx "PARTNAME=$1" /sys/class/block/*/uevent)
-	[ $# -eq 1 ] || die "expected one partition named $1, found $#"
-	basename "$(dirname "$1")"
+	name=$1
+	set --
+	for d in /sys/class/block/*/partition; do
+		d=$(basename "$(dirname "$d")")
+		[ "$(blkid -p -o value -s PART_ENTRY_NAME "/dev/$d" 2>/dev/null)" = "$name" ] && set -- "$@" "$d"
+	done
+	[ $# -eq 1 ] || die "expected one partition named $name, found $#"
+	echo "$1"
 }
 
 # sha256 of the first $2 bytes of block device $1, read past the page cache
@@ -40,7 +47,10 @@ disk_sum() {
 	dd if="/dev/$1" bs=4096 count=$(($2 / 4096)) iflag=direct 2>/dev/null | sha256sum | cut -d' ' -f1
 }
 
-set -- "rootfs.sqsh $(part rawdump)" "boot.img $(part boot)"
+# assignments, so a failed lookup stops the script (set -e)
+rawdump=$(part rawdump)
+boot=$(part boot)
+set -- "rootfs.sqsh $rawdump" "boot.img $boot"
 for p in "$@"; do
 	set -- $p
 	size=$(stat -c %s "$SRC/$1")
@@ -64,7 +74,7 @@ restore() {
 }
 
 trap '' INT TERM HUP  # a cancelled upgrade must not stop halfway through a write
-for p in "rootfs.sqsh $(part rawdump) rawdump" "boot.img $(part boot) boot"; do
+for p in "rootfs.sqsh $rawdump rawdump" "boot.img $boot boot"; do
 	set -- $p
 	size=$(stat -c %s "$SRC/$1")
 	if [ "$(disk_sum "$2" "$size")" = "$(sha256sum < "$SRC/$1" | cut -d' ' -f1)" ]; then
