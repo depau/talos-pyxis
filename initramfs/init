@@ -43,7 +43,7 @@ mkdir -p /pxp /pxs && mount -t proc proc /pxp && mount -t sysfs sys /pxs
 ( export PATH=/pxt; limit=30 since=
   answers() {
 	ping -c1 -W1 10.0.0.1 >/dev2/null 2>&1 && return
-	gw=$(ip route show default dev usb0 2>/dev2/null | awk '{print $3; exit}')
+	gw=$(ip route show dev usb0 2>/dev2/null | awk '$1 == "default" {print $3; exit}')  # busybox ignores a "default" filter
 	[ -n "$gw" ] && ping -c1 -W1 -I usb0 "$gw" >/dev2/null 2>&1
   }
   while true; do
