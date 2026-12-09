@@ -36,18 +36,21 @@ mkdir -p /pxp /pxs && mount -t proc proc /pxp && mount -t sysfs sys /pxs
 # usb0 has a host on the other end when the PC answers on 10.0.0.1 (console + debug shell), or when usb0's own
 # default gateway answers (a host that bridges usb0 into the LAN, e.g. a router: the machine config gives usb0
 # the LAN address and routes). Once usb0 is configured, no host for 30 s (the PC's network manager may take a
-# while to bring its side up after a reboot), or 5 missed pings in a row after one answered (cable swapped for
-# a USB Ethernet dongle; the gadget can't see VBUS go away): switch the port to host mode so the dongle
-# enumerates. Only a reboot switches it back.
-( export PATH=/pxt; n=0 limit=30
+# while to bring its side up after a reboot), or none for 5 s after one answered (cable swapped for a USB
+# Ethernet dongle; the gadget can't see VBUS go away): switch the port to host mode so the dongle enumerates.
+# Only a reboot switches it back. Seconds by the clock: a ping fails at once when usb0 has no carrier.
+( export PATH=/pxt; limit=30 since=
   answers() {
 	ping -c1 -W1 10.0.0.1 >/dev2/null 2>&1 && return
 	gw=$(ip route show default dev usb0 2>/dev2/null | awk '{print $3; exit}')
 	[ -n "$gw" ] && ping -c1 -W1 -I usb0 "$gw" >/dev2/null 2>&1
   }
-  while [ $n -lt $limit ]; do
+  while true; do
 	ip addr show usb0 2>/dev2/null | grep -q 10.0.0.2 || { sleep 1; continue; }
-	if answers; then n=0 limit=5; sleep 1; else n=$((n+1)); fi
+	now=$(date +%s)
+	: "${since:=$now}"  # the last answer, or when usb0 was configured
+	if answers; then since=$now limit=5; elif [ $((now - since)) -ge $limit ]; then break; fi
+	sleep 1
   done
   for r in /pxs/class/usb_role/*/role; do echo host > $r; done
   echo "TALOS-WRAP: no USB host for $limit s, switched the port to host mode" > /dev2/kmsg ) &
