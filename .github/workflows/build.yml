@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths-ignore: ["dashboard/**", ".github/workflows/dashboard.yml"]
+    paths-ignore: ["dashboard/**", ".github/workflows/dashboard.yml", "**.md"]
   pull_request:
-    paths-ignore: ["dashboard/**", ".github/workflows/dashboard.yml"]
+    paths-ignore: ["dashboard/**", ".github/workflows/dashboard.yml", "**.md"]
   workflow_dispatch:
 
 jobs:

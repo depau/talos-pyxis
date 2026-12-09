@@ -143,6 +143,9 @@ full-screen windows, one workspace each, in a slideshow. The pages are Kubernete
 resources, pods needing attention, warnings; several clusters, each with its own API server and token) and a
 TRMNL client, which polls a TRMNL server like a device does.
 
+![The dashboard on the phone: a TRMNL screen with the date, Milan's weather and the month, then a cluster's
+dashboard](dashboard/screenshot.png)
+
 `dashboard/image` is the image (built by GitHub Actions as `ghcr.io/depau/talos-pyxis/dashboard:<commit>`), with
 sway, waybar and a WebKit kiosk, plus the apps in `/usr/share/pyxis-dashboard/app`:
 

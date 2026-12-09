@@ -2,7 +2,7 @@ name: dashboard
 on:
   push:
     branches: [main]
-    paths: ["dashboard/**", ".github/workflows/dashboard.yml"]
+    paths: ["dashboard/image/**", "dashboard/chart/**", ".github/workflows/dashboard.yml"]
   workflow_dispatch:
 
 jobs:
