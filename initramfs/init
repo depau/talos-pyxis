@@ -33,14 +33,21 @@ k "gadget state $(cat /sys/class/udc/*/state 2>&1)"
 if grep -q pxhold /proc/cmdline; then k hold; while true; do sleep 3600; done; fi
 k "exec talos-init"
 mkdir -p /pxp /pxs && mount -t proc proc /pxp && mount -t sysfs sys /pxs
-# PC cable: the PC answers on 10.0.0.1 over RNDIS (console + debug shell). Once usb0 is configured, no answer
-# for 20 s (the PC's network manager may take a while to bring its side up after a reboot), or 5 missed pings
-# in a row after it has answered (cable swapped for a USB Ethernet dongle; the gadget can't see VBUS go away):
-# switch the port to host mode so the dongle enumerates. Only a reboot switches it back.
-( export PATH=/pxt; n=0 limit=20
+# usb0 has a host on the other end when the PC answers on 10.0.0.1 (console + debug shell), or when usb0's own
+# default gateway answers (a host that bridges usb0 into the LAN, e.g. a router: the machine config gives usb0
+# the LAN address and routes). Once usb0 is configured, no host for 30 s (the PC's network manager may take a
+# while to bring its side up after a reboot), or 5 missed pings in a row after one answered (cable swapped for
+# a USB Ethernet dongle; the gadget can't see VBUS go away): switch the port to host mode so the dongle
+# enumerates. Only a reboot switches it back.
+( export PATH=/pxt; n=0 limit=30
+  answers() {
+	ping -c1 -W1 10.0.0.1 >/dev2/null 2>&1 && return
+	gw=$(ip route show default dev usb0 2>/dev2/null | awk '{print $3; exit}')
+	[ -n "$gw" ] && ping -c1 -W1 -I usb0 "$gw" >/dev2/null 2>&1
+  }
   while [ $n -lt $limit ]; do
 	ip addr show usb0 2>/dev2/null | grep -q 10.0.0.2 || { sleep 1; continue; }
-	if ping -c1 -W1 10.0.0.1 >/dev2/null 2>&1; then n=0 limit=5; sleep 1; else n=$((n+1)); fi
+	if answers; then n=0 limit=5; sleep 1; else n=$((n+1)); fi
   done
   for r in /pxs/class/usb_role/*/role; do echo host > $r; done
   echo "TALOS-WRAP: no USB host for $limit s, switched the port to host mode" > /dev2/kmsg ) &

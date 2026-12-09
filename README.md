@@ -34,9 +34,10 @@ flowchart LR
 - **Initramfs**: ABL can't load the full Talos initramfs, so `boot` holds a small one: Talos' own `/init`, kmod,
   busybox and the kernel modules. `initramfs/init` brings up the USB gadget (serial console + RNDIS), copies the
   Talos rootfs from the `rawdump` partition (128 MiB, unused by Android) and execs Talos.
-- **USB roles**: the port starts in device mode. If no PC answers on the USB link within 20 s, or it stops
-  answering for 5 s, init switches it to host mode so a USB Ethernet dongle enumerates. A reboot returns to
-  device mode.
+- **USB roles**: the port starts in device mode. A host on the USB link is a PC answering on 10.0.0.1, or usb0's
+  default gateway answering: a host that bridges usb0 into its LAN (say, a router), with the machine config
+  giving usb0 the LAN address. If no host answers within 30 s, or it stops answering for 5 s, init switches the
+  port to host mode so a USB Ethernet dongle enumerates. A reboot returns to device mode.
 - **Light sensor**: the aDSP sensor domain reads its registry through `hexagonrpcd`; its watchdog kills the aDSP
   if nobody serves it within ~40 s of boot, so init starts it (from an Alpine root in the rootfs) as soon as the
   FastRPC node appears.
