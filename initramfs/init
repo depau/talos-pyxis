@@ -38,7 +38,8 @@ mkdir -p /pxp /pxs && mount -t proc proc /pxp && mount -t sysfs sys /pxs
 # the LAN address and routes). Once usb0 is configured, no host for 30 s (the PC's network manager may take a
 # while to bring its side up after a reboot), or none for 5 s after one answered (cable swapped for a USB
 # Ethernet dongle; the gadget can't see VBUS go away): switch the port to host mode so the dongle enumerates.
-# Only a reboot switches it back. Seconds by the clock: a ping fails at once when usb0 has no carrier.
+# Only a reboot switches it back. Seconds by uptime (the wall clock jumps when Talos syncs time), never by
+# missed pings: a ping fails at once when usb0 has no carrier.
 ( export PATH=/pxt; limit=30 since=
   answers() {
 	ping -c1 -W1 10.0.0.1 >/dev2/null 2>&1 && return
@@ -47,7 +48,7 @@ mkdir -p /pxp /pxs && mount -t proc proc /pxp && mount -t sysfs sys /pxs
   }
   while true; do
 	ip addr show usb0 2>/dev2/null | grep -q 10.0.0.2 || { sleep 1; continue; }
-	now=$(date +%s)
+	now=$(cut -d. -f1 /pxp/uptime)
 	: "${since:=$now}"  # the last answer, or when usb0 was configured
 	if answers; then since=$now limit=5; elif [ $((now - since)) -ge $limit ]; then break; fi
 	sleep 1
