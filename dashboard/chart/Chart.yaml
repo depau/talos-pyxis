@@ -1,0 +1,11 @@
+apiVersion: v2
+name: dashboard
+description: >-
+  A wall dashboard on a node's own screen: sway with a sidebar, and Kubernetes cluster dashboards and a TRMNL
+  screen as full-screen web pages, one workspace each, in a slideshow.
+type: application
+# CI publishes every image build as <major>.<minor>.<run number>, with appVersion the commit that built the image.
+version: 0.1.0
+appVersion: latest
+home: https://github.com/depau/talos-pyxis
+sources: [https://github.com/depau/talos-pyxis/tree/main/dashboard]

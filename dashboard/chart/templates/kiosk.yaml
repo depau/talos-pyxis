@@ -1,0 +1,49 @@
+# The pages as windows of one WebKit process; sway puts each on its workspace by title. When the compositor
+# restarts, the kiosk loses its connection, exits, and comes back on the new socket.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-kiosk
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+spec:
+  strategy:
+    type: Recreate  # one window per page: a rolling update would tile the old and new side by side
+  selector:
+    matchLabels: {{- include "dashboard.labels" . | nindent 6 }}
+      app.kubernetes.io/component: kiosk
+  template:
+    metadata:
+      labels: {{- include "dashboard.labels" . | nindent 8 }}
+        app.kubernetes.io/component: kiosk
+    spec:
+      {{- include "dashboard.placement" . | nindent 6 }}
+      containers:
+        - name: kiosk
+          image: {{ include "dashboard.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              until WAYLAND_DISPLAY=$(ls /run/dashboard | grep -m1 '^wayland-[0-9]*$'); do sleep 2; done
+              export WAYLAND_DISPLAY
+              exec dbus-run-session python3 /usr/share/pyxis-dashboard/app/kiosk.py "$@"
+            - kiosk
+            - {{ .Release.Name }}
+            {{- range fromJsonArray (include "dashboard.pages" .) }}
+            - {{ printf "%s=%s" .title .url | quote }}
+            {{- end }}
+          env:
+            - { name: XDG_RUNTIME_DIR, value: /run/dashboard }
+            - { name: GDK_BACKEND, value: wayland }
+            - { name: TZ, value: {{ .Values.timezone | quote }} }
+            # WebKit's bubblewrap sandbox needs user namespaces the container doesn't give it
+            - { name: WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS, value: "1" }
+          securityContext: { privileged: true }  # the GPU (/dev/dri)
+          resources: {{- toYaml .Values.kiosk.resources | nindent 12 }}
+          volumeMounts:
+            - { name: run, mountPath: /run/dashboard }
+            - { name: dri, mountPath: /dev/dri }
+      volumes:
+        - { name: run, hostPath: { path: {{ .Values.runtimeDir }}, type: DirectoryOrCreate } }
+        - { name: dri, hostPath: { path: /dev/dri } }

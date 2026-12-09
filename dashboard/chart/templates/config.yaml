@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-compositor
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+data:
+  sway.conf: {{ tpl (.Files.Get "files/sway.conf") . | quote }}
+  waybar.jsonc: {{ tpl (.Files.Get "files/waybar.jsonc") . | quote }}
+  waybar.css: {{ .Values.bar.style | default (.Files.Get "files/waybar.css") | quote }}

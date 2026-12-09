@@ -1,0 +1,87 @@
+# The pages: the clusters' dashboards and the TRMNL client. This cluster's dashboard reads through the service
+# account (read-only).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-server
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Namespace }}-{{ .Release.Name }}
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods, events]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [nodes/proxy]  # kubelet summary: node CPU, memory, disk usage
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Namespace }}-{{ .Release.Name }}
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ .Release.Namespace }}-{{ .Release.Name }} }
+subjects:
+  - { kind: ServiceAccount, name: {{ .Release.Name }}-server, namespace: {{ .Release.Namespace }} }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-server
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "dashboard.labels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels: {{- include "dashboard.labels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+    spec:
+      serviceAccountName: {{ .Release.Name }}-server
+      {{- include "dashboard.placement" . | nindent 6 }}
+      containers:
+        - name: server
+          image: {{ include "dashboard.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [python3, -u, /usr/share/pyxis-dashboard/app/dashboard.py]
+          env:
+            {{- $clusters := list }}
+            {{- range .Values.server.clusters }}{{ $clusters = append $clusters (omit . "icon") }}{{ end }}
+            - { name: CLUSTERS, value: {{ toJson $clusters | quote }} }
+            - { name: TZ, value: {{ .Values.timezone | quote }} }
+            {{- with .Values.server.trmnl.url }}
+            - { name: TRMNL_URL, value: {{ . | quote }} }
+            - name: TRMNL_MAC
+              valueFrom: { secretKeyRef: { name: {{ $.Values.server.trmnl.secret }}, key: mac } }
+            - { name: TRMNL_KEY_FILE, value: /var/run/trmnl/api-key }
+            {{- end }}
+            {{- with .Values.server.env }}{{ toYaml . | nindent 12 }}{{ end }}
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources: {{- toYaml .Values.server.resources | nindent 12 }}
+          volumeMounts:
+            {{- if .Values.server.trmnl.url }}
+            - { name: trmnl, mountPath: /var/run/trmnl, readOnly: true }
+            {{- end }}
+            {{- with .Values.server.volumeMounts }}{{ toYaml . | nindent 12 }}{{ end }}
+      volumes:
+        {{- if .Values.server.trmnl.url }}
+        - { name: trmnl, secret: { secretName: {{ .Values.server.trmnl.secret }} } }
+        {{- end }}
+        {{- with .Values.server.volumes }}{{ toYaml . | nindent 8 }}{{ end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-server
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "dashboard.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  ports: [{ name: http, port: 80, targetPort: http }]

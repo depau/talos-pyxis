@@ -1,6 +1,6 @@
-# Everything the phone's desktop pods run: compositor + bar, light-sensor daemon, web kiosk, dashboards and a
-# TRMNL client (app/, in /usr/share/pyxis-desktop), the icons and an icon font for the bar, and the wallpaper.
-# The compositor's configuration comes from the deployment.
+# Everything the dashboard's pods run: compositor + bar, light-sensor daemon, web kiosk, cluster dashboards and a
+# TRMNL client (app/, in /usr/share/pyxis-dashboard), the icons and an icon font for the bar, and the wallpaper.
+# The compositor's configuration comes from the deployment (chart/).
 
 # icon font and wallpaper, from their sources
 FROM alpine:3.23 AS assets
@@ -17,7 +17,7 @@ RUN apk add --no-cache \
 	libssc \
 	python3 py3-gobject3 gtk+3.0 webkit2gtk-4.1 dbus tzdata
 COPY --from=assets /PyxisIcons.ttf /usr/share/fonts/pyxis/
-COPY --from=assets /wallpaper.png /usr/share/pyxis-desktop/
-COPY icons/*.svg /usr/share/pyxis-desktop/icons/
-COPY app /usr/share/pyxis-desktop/app
+COPY --from=assets /wallpaper.png /usr/share/pyxis-dashboard/
+COPY icons/*.svg /usr/share/pyxis-dashboard/icons/
+COPY app /usr/share/pyxis-dashboard/app
 RUN fc-cache -f /usr/share/fonts/pyxis

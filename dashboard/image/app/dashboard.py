@@ -153,7 +153,7 @@ class Trmnl:
 
     def get(self, url, headers=None):
         # an own User-Agent: a server behind Cloudflare rejects Python's default one
-        headers = {"User-Agent": "pyxis-desktop-trmnl/1", **(headers or {})}
+        headers = {"User-Agent": "pyxis-dashboard-trmnl/1", **(headers or {})}
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
             return r.read()
 

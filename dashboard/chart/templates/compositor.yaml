@@ -1,0 +1,67 @@
+# sway on the screen with waybar as the sidebar, and the light sensor easing the backlight. Privileged: display,
+# input, backlight.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ .Release.Name }}-compositor
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "dashboard.labels" . | nindent 6 }}
+      app.kubernetes.io/component: compositor
+  template:
+    metadata:
+      labels: {{- include "dashboard.labels" . | nindent 8 }}
+        app.kubernetes.io/component: compositor
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      {{- include "dashboard.placement" . | nindent 6 }}
+      {{- if .Values.light.enabled }}
+      hostNetwork: true  # the light sensor talks QRTR
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: sway
+          image: {{ include "dashboard.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # A session bus for waybar (it exits without one). The runtime directory is the host's: the IPC sockets
+          # of earlier sways are still there.
+          command: [sh, -c, "rm -f /run/dashboard/sway-ipc.*.sock; exec dbus-run-session sway --config /etc/dashboard/sway.conf"]
+          env:
+            - { name: XDG_RUNTIME_DIR, value: /run/dashboard }
+            - { name: XDG_CONFIG_HOME, value: /etc/dashboard/xdg }  # waybar's config
+            - { name: LIBSEAT_BACKEND, value: noop }                # root with the devices mounted: no seat manager
+            - { name: TZ, value: {{ .Values.timezone | quote }} }
+          securityContext: { privileged: true }
+          resources: {{- toYaml .Values.compositor.resources | nindent 12 }}
+          volumeMounts:
+            - { name: dev, mountPath: /dev }
+            - { name: udev, mountPath: /run/udev, readOnly: true }
+            - { name: run, mountPath: /run/dashboard }
+            - { name: config, mountPath: /etc/dashboard }
+        {{- if .Values.light.enabled }}
+        - name: light
+          image: {{ include "dashboard.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [python3, -u, /usr/share/pyxis-dashboard/app/als.py]
+          env:
+            - { name: XDG_RUNTIME_DIR, value: /run/dashboard }
+          securityContext: { privileged: true }  # the backlight in sysfs
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+          volumeMounts:
+            - { name: run, mountPath: /run/dashboard }
+        {{- end }}
+      volumes:
+        - { name: dev, hostPath: { path: /dev } }
+        - { name: udev, hostPath: { path: /run/udev } }
+        - { name: run, hostPath: { path: {{ .Values.runtimeDir }}, type: DirectoryOrCreate } }
+        - name: config
+          configMap:
+            name: {{ .Release.Name }}-compositor
+            items:
+              - { key: sway.conf, path: sway.conf }
+              - { key: waybar.jsonc, path: xdg/waybar/config.jsonc }
+              - { key: waybar.css, path: xdg/waybar/style.css }

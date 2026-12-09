@@ -136,24 +136,45 @@ tuppr's `KubernetesUpgrade`) only change the machine config and images, as on an
 Without a registry, `tools/pxflash.sh out/boot.img boot` and `tools/pxflash.sh out/rootfs.sqsh rawdump` write
 local builds from a privileged pod; then `talosctl reboot`.
 
-## Desktop
+## Dashboard
 
-`desktop/image` is the image of a landscape touch desktop for the screen (built by GitHub Actions as
-`ghcr.io/depau/talos-pyxis/desktop:<commit>`). It has sway, waybar and a WebKit kiosk, plus the apps in
-`/usr/share/pyxis-desktop/app`:
+A wall dashboard on the screen: sway with a sidebar (clock, battery, a button per page), and web pages as
+full-screen windows, one workspace each, in a slideshow. The pages are Kubernetes cluster dashboards (nodes,
+resources, pods needing attention, warnings; several clusters, each with its own API server and token) and a
+TRMNL client, which polls a TRMNL server like a device does.
+
+`dashboard/image` is the image (built by GitHub Actions as `ghcr.io/depau/talos-pyxis/dashboard:<commit>`), with
+sway, waybar and a WebKit kiosk, plus the apps in `/usr/share/pyxis-dashboard/app`:
 
 - `als.py`: eases the backlight to the ambient light sensor (host network for QRTR, privileged for sysfs).
 - `kiosk.py <app_id> <title>=<url>...`: web pages as windows of one process; sway places them by title.
-- `slideshow.py [seconds]`: shows the next workspace when none was switched to for a while (run from sway).
-- `dashboard.py`: cluster dashboards (`/?cluster=<name>`; several clusters, each with its own API server and
-  token) and a TRMNL client (`/trmnl`), which polls a TRMNL server like a device does.
+- `slideshow.py [seconds]`: shows the next workspace when none was switched to for a while (run from sway), and
+  closes windows that stayed black for a whole turn (a wedged web view; the kiosk restarts).
+- `dashboard.py`: the cluster dashboards (`/?cluster=<name>`) and the TRMNL client (`/trmnl`).
 
-Also an icon font, "Pyxis Icons" (`desktop/image/icons`: workspace icons for text-only places like waybar), and
-a Kubernetes wallpaper for empty workspaces. The deployment that runs it (compositor DaemonSet, dashboard,
-kiosk, their configuration) lives with the cluster's other apps; apps are pods that mount the compositor's
-runtime directory (`/var/run/desktop` on the host) and connect to its Wayland socket.
+Also an icon font, "Pyxis Icons" (`dashboard/image/icons`: workspace icons for text-only places like waybar), and
+a Kubernetes wallpaper for empty workspaces.
 
-A screenshot: `grim` in the compositor's `sway` container (`WAYLAND_DISPLAY=wayland-1`).
+`dashboard/chart` deploys it: the compositor (a DaemonSet), the server and the kiosk, all on the screen's node.
+GitHub Actions publishes it with each image, pinned to it, as `oci://ghcr.io/depau/talos-pyxis/charts/dashboard`.
+Its pods are privileged (display, input, backlight, GPU), so the namespace needs
+`pod-security.kubernetes.io/enforce: privileged`. `values.yaml` describes the rest; for example:
+
+```yaml
+nodeSelector: { kubernetes.io/hostname: my-phone }
+timezone: Europe/Rome
+server:
+  clusters:
+    - { name: home, icon: "\ue001" }  # this cluster, through the chart's service account (read-only)
+  trmnl: { url: https://trmnl.example.com, secret: trmnl-device }  # a Secret with "mac" and "api-key"
+```
+
+```sh
+helm install wl-dashboard oci://ghcr.io/depau/talos-pyxis/charts/dashboard -n wl-dashboard -f values.yaml
+```
+
+The pages draw on the host's runtime directory (`runtimeDir`, `/var/run/wl-dashboard`), where the compositor's
+Wayland socket is. A screenshot: `grim` in the compositor's `sway` container (`WAYLAND_DISPLAY=wayland-1`).
 
 ## Audio
 

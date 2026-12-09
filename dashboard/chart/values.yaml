@@ -1,0 +1,59 @@
+# The image (dashboard/image, arm64 only). The tag defaults to the chart's appVersion: the commit that built it.
+image:
+  repository: ghcr.io/depau/talos-pyxis/dashboard
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Every pod runs on the node with the screen.
+nodeSelector: {}
+tolerations: []
+
+# The compositor's runtime directory on the host: the kiosk connects to the Wayland socket in it.
+runtimeDir: /var/run/wl-dashboard
+timezone: UTC  # the clock and the pages' times
+
+# The screen, as sway names and turns it. The defaults are the Mi 9 Lite's panel in landscape.
+display:
+  output: DSI-1
+  transform: 90
+  scale: 2
+
+# The sidebar (waybar): the clock, the battery and a button per workspace.
+bar:
+  battery:  # the power supplies in /sys/class/power_supply; {} for none
+    bat: qcom-battery
+    adapter: pm660-charger
+  style: ""  # CSS in place of files/waybar.css
+
+# The ambient light sensor easing the backlight: the Mi 9 Lite's, read over QRTR (host network).
+light:
+  enabled: true
+
+# Serves the pages.
+server:
+  # The clusters, each at /?cluster=<name>. With only a name: this cluster, through the chart's service account
+  # (read-only: nodes, pods, events, kubelet stats). Another one: server (its API URL), token and ca (files: mount
+  # them with volumes and volumeMounts). icon: the bar's glyph for its workspace.
+  clusters:
+    - name: local
+  # A TRMNL client at /trmnl, polling a TRMNL server as a device: url, secret (a Secret with the device's "mac"
+  # and "api-key") and icon.
+  trmnl: {}
+  env: []
+  volumes: []
+  volumeMounts: []
+  resources:
+    requests: { cpu: 10m, memory: 48Mi }
+
+# The pages on screen: one window and workspace each, in order.
+kiosk:
+  # title (a plain name), url (on the server, like /trmnl, or absolute) and icon. Empty: the TRMNL screen if
+  # there is one, then each cluster.
+  pages: []
+  slideshow: 30  # seconds on a workspace before the next one, restarted by a tap; 0: no slideshow
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+
+compositor:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }

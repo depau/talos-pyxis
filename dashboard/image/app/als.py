@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ambient light -> backlight, eased; the latest reading and level go to /run/desktop/lux.json.
+"""Ambient light -> backlight, eased; the latest reading and level go to lux.json in $XDG_RUNTIME_DIR.
 
 The light sensor sits behind the aDSP sensor core: ssccli (libssc) streams its readings over QRTR, which
 needs the host network namespace. It reports on change, so ssccli is restarted after a quiet spell to get a
@@ -14,7 +14,7 @@ import select
 import subprocess
 import time
 
-RUN = "/run/desktop"
+RUN = os.environ["XDG_RUNTIME_DIR"]
 BACKLIGHT = os.path.dirname(glob.glob("/sys/class/backlight/*/brightness")[0])
 MAX = int(open(f"{BACKLIGHT}/max_brightness").read())
 LUX_FULL = 2000.0  # full brightness from here up

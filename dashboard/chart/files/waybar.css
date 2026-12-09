@@ -1,0 +1,72 @@
+/* Sidebar geometry (logical px at scale 2, ~8 px per mm): 64 wide; the notch is 37.5 deep and 77 tall, centred
+   (y 231-309); the rounded corners on this side have a 48 px radius. The top group ends above the notch, the
+   workspace buttons (~50 px, finger-sized, 32 px icons) start below it. */
+* {
+	font-family: "Inter", "Font Awesome 7 Free";
+	font-size: 13px;
+	border: none;
+	border-radius: 0;
+	min-height: 0;
+}
+
+window#waybar {
+	background: #000000;
+	color: #e2e6e6;
+}
+
+#clock {
+	margin-top: 44px;
+	font-size: 19px;
+	font-weight: 800;
+	color: #f2f3f7;
+}
+
+/* Font Awesome's solid style is its 900 weight; the percentage stays Inter */
+#battery {
+	margin-top: 18px;
+	font-size: 12px;
+	font-weight: 900;
+	color: #8b9496;
+	transition: color 800ms ease-in-out;
+}
+#battery.charging { color: #e2e6e6; }
+#battery.warning:not(.charging) { color: #ffb000; }
+#battery.critical:not(.charging) { color: #ff3b30; }
+
+#workspaces {
+	margin-bottom: 40px;
+}
+
+#workspaces button {
+	padding: 9px 0;
+	margin: 4px 6px;
+	font-weight: 900;
+	color: #4a5153;
+	border-radius: 16px;
+	transition: all 250ms ease-in-out;
+}
+/* on the label itself: the * rule above gives every widget (labels too) Inter at 13 px, and Inter has glyphs of
+   its own at the icons' private-use codepoints */
+#workspaces button label {
+	font-family: "Pyxis Icons", "Font Awesome 7 Free";
+	font-size: 32px;
+	/* the icons as drawn: a synthetic bold of the (regular-only) icon font thins zuko's ring and thickens the others */
+	font-weight: normal;
+}
+/* no theme outlines or hover glow: on a touchscreen a tapped button stays "hovered" */
+#workspaces button, #workspaces button:hover {
+	box-shadow: none;
+	text-shadow: none;
+	outline: none;
+	background: transparent;
+}
+#workspaces button.focused {
+	background: #1f2324;
+	color: #e2e6e6;
+}
+#workspaces button:active {
+	background: #2a2f31;
+}
+#workspaces button.urgent {
+	color: #ff3b30;
+}

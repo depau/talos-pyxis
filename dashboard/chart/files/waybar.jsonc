@@ -1,0 +1,49 @@
+{{- $pages := fromJsonArray (include "dashboard.pages" .) -}}
+{{- $icons := dict "default" "\uf111" -}}
+{{- $persistent := dict -}}
+{{- range $i, $page := $pages -}}
+{{- $_ := set $persistent (toString (add $i 1)) list -}}
+{{- with $page.icon }}{{ $_ := set $icons (toString (add $i 1)) . }}{{ end -}}
+{{- end -}}
+// The sidebar, on the left in landscape (the Mi 9 Lite's notch side: pure black, so the notch disappears into
+// it). The notch is in the middle of the bar: the clock and battery sit above it, the workspaces below.
+{
+	"layer": "top",
+	"position": "left",
+	"width": 64,  // ~8 mm at scale 2: finger-sized
+	"spacing": 0,
+	"modules-left": {{ ternary (list "clock" "battery") (list "clock") (not (empty .Values.bar.battery)) | toJson }},
+	"modules-right": ["sway/workspaces"],
+
+	"clock": {
+		"format": "{:%H\n%M}",
+		"timezone": {{ .Values.timezone | quote }},
+		"justify": "center",
+		"interval": 5,
+		"tooltip": false
+	},
+{{- with .Values.bar.battery }}
+	// A bolt while charging, a plug while held at the charge limit.
+	"battery": {
+		"bat": {{ .bat | quote }},
+		"adapter": {{ .adapter | quote }},
+		"interval": 30,
+		"justify": "center",
+		"states": { "warning": 30, "critical": 15 },
+		"format": "<span size='16pt'>{icon}</span>\n{capacity}",
+		"format-charging": "<span size='16pt'>{icon}</span>\n<span size='8pt'>\uf0e7</span> {capacity}",
+		"format-plugged": "<span size='16pt'>{icon}</span>\n<span size='8pt'>\uf1e6</span> {capacity}",
+		"format-full": "<span size='16pt'>{icon}</span>\n<span size='8pt'>\uf1e6</span> {capacity}",
+		"format-icons": ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"],
+		"tooltip": false
+	},
+{{- end }}
+	// The pages' icons: glyphs of "Pyxis Icons" (the image's icon font) or Font Awesome; a dot without one.
+	"sway/workspaces": {
+		"format": "{icon}",
+		"format-icons": {{ toJson $icons }},
+		"persistent-workspaces": {{ toJson $persistent }},
+		"disable-scroll": true,
+		"all-outputs": true
+	}
+}

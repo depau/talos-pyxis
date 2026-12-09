@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Web pages as desktop windows: one WebKit view each, no browser chrome, all in one process.
+"""Web pages as windows: one WebKit view each, no browser chrome, all in one process.
 
     kiosk.py <app_id> <title>=<url>...
 
