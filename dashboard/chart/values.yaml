@@ -4,7 +4,7 @@ image:
   tag: ""
   pullPolicy: IfNotPresent
 
-# Every pod runs on the node with the screen.
+# The node with the screen (required): the compositor and the kiosk run on every node these match.
 nodeSelector: {}
 tolerations: []
 
@@ -39,6 +39,9 @@ server:
   # A TRMNL client at /trmnl, polling a TRMNL server as a device: url, secret (a Secret with the device's "mac"
   # and "api-key") and icon.
   trmnl: {}
+  # Where the server runs: any node the image runs on. It needn't be the screen's: one serves every screen.
+  nodeSelector: { kubernetes.io/arch: arm64 }
+  tolerations: []
   env: []
   volumes: []
   volumeMounts: []

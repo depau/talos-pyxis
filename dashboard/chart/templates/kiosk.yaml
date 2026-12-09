@@ -1,13 +1,13 @@
-# The pages as windows of one WebKit process; sway puts each on its workspace by title. When the compositor
-# restarts, the kiosk loses its connection, exits, and comes back on the new socket.
+# The pages as windows of one WebKit process, beside each compositor; sway puts each on its workspace by title.
+# When the compositor restarts, the kiosk loses its connection, exits, and comes back on the new socket. An
+# update replaces it before starting the new one (a DaemonSet's default), so the old and new windows never tile
+# side by side.
 apiVersion: apps/v1
-kind: Deployment
+kind: DaemonSet
 metadata:
   name: {{ .Release.Name }}-kiosk
   labels: {{- include "dashboard.labels" . | nindent 4 }}
 spec:
-  strategy:
-    type: Recreate  # one window per page: a rolling update would tile the old and new side by side
   selector:
     matchLabels: {{- include "dashboard.labels" . | nindent 6 }}
       app.kubernetes.io/component: kiosk
@@ -16,7 +16,7 @@ spec:
       labels: {{- include "dashboard.labels" . | nindent 8 }}
         app.kubernetes.io/component: kiosk
     spec:
-      {{- include "dashboard.placement" . | nindent 6 }}
+      {{- include "dashboard.placement" .Values | nindent 6 }}
       containers:
         - name: kiosk
           image: {{ include "dashboard.image" . }}

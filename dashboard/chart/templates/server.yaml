@@ -43,7 +43,7 @@ spec:
         app.kubernetes.io/component: server
     spec:
       serviceAccountName: {{ .Release.Name }}-server
-      {{- include "dashboard.placement" . | nindent 6 }}
+      {{- include "dashboard.placement" .Values.server | nindent 6 }}
       containers:
         - name: server
           image: {{ include "dashboard.image" . }}

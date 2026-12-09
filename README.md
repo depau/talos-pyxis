@@ -158,7 +158,8 @@ sway, waybar and a WebKit kiosk, plus the apps in `/usr/share/pyxis-dashboard/ap
 Also an icon font, "Pyxis Icons" (`dashboard/image/icons`: workspace icons for text-only places like waybar), and
 a Kubernetes wallpaper for empty workspaces.
 
-`dashboard/chart` deploys it: the compositor (a DaemonSet), the server and the kiosk, all on the screen's node.
+`dashboard/chart` deploys it: the compositor and the kiosk on the screen's node (DaemonSets: `nodeSelector`,
+required), and the server on any arm64 node (`server.nodeSelector`), which serves every screen.
 GitHub Actions publishes it with each image, pinned to it, as `oci://ghcr.io/depau/talos-pyxis/charts/dashboard`.
 Its pods are privileged (display, input, backlight, GPU), so the namespace needs
 `pod-security.kubernetes.io/enforce: privileged`. `values.yaml` describes the rest; for example:

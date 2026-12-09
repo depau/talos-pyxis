@@ -1,5 +1,8 @@
 # sway on the screen with waybar as the sidebar, and the light sensor easing the backlight. Privileged: display,
-# input, backlight.
+# input, backlight. Never on every node: nodeSelector must pick the screen's.
+{{- if not .Values.nodeSelector }}
+{{- fail "nodeSelector: set it to select the node with the screen" }}
+{{- end }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -16,7 +19,7 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
     spec:
-      {{- include "dashboard.placement" . | nindent 6 }}
+      {{- include "dashboard.placement" .Values | nindent 6 }}
       {{- if .Values.light.enabled }}
       hostNetwork: true  # the light sensor talks QRTR
       dnsPolicy: ClusterFirstWithHostNet
