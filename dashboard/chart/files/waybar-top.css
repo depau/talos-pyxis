@@ -1,8 +1,9 @@
-/* Top bar geometry (portrait; logical px at scale 2, ~8 px per mm): 44 tall; the notch is 77 wide and 37.5 deep,
-   centred (x 231-309), between the clock and battery on the left and the workspace buttons (~44 px wide,
-   finger-sized, 26 px icons) on the right; the rounded corners on this side have a 48 px radius. */
-#clock { margin-left: 30px; }
-#battery { margin-left: 14px; }
+/* Top bar geometry (portrait; logical px at scale 2, ~8 px per mm): 64 tall, as the sidebar is wide; the notch is
+   77 wide and 37.5 deep, centred (x 231-309), between the clock and battery on the left and the workspace
+   buttons (~50 px, finger-sized, 32 px icons) on the right; the rounded corners on this side have a 48 px
+   radius. */
+#clock { margin-left: 32px; }
+#battery { margin-left: 18px; }
 #workspaces { margin-right: 26px; }
-#workspaces button { padding: 0 9px; margin: 4px 2px; border-radius: 12px; }
-#workspaces button label { font-size: 26px; }
+#workspaces button { padding: 0 9px; margin: 6px 4px; }
+#workspaces button label { font-size: 32px; }
