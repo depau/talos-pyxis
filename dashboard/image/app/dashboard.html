@@ -68,9 +68,11 @@ aside { display: flex; flex-direction: column; min-width: 0; border-left: 1px so
 .none { font: 400 14px/1 var(--mono); color: var(--unlit); padding: 7px 0; }
 .grow { flex: 1; min-height: 0; overflow: hidden; }
 
-/* portrait (a vertical screen): one column, the pods under the resources and nodes; the header on two rows */
+/* portrait (a vertical screen): one column, the pods under the resources and nodes; the header on two rows. The
+   height allows room between the sections. */
 @media (orientation: portrait) {
-  body { grid-template: auto auto 1fr / 1fr; padding: 14px 20px 16px; row-gap: 18px; }
+  body { grid-template: auto auto 1fr / 1fr; padding: 18px 20px 16px; row-gap: 40px; }
+  section + section { margin-top: 40px; }
   header { grid-column: 1; display: grid; grid-template-columns: 1fr auto; gap: 12px 16px; padding-bottom: 12px; }
   header .right { grid-row: 1; grid-column: 2; margin-left: 0; }
   header .err { grid-column: 1 / 3; }

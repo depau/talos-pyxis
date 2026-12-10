@@ -17,7 +17,7 @@
 	"modules-right": ["sway/workspaces"],
 
 	"clock": {
-		"format": "{:%H\n%M}",
+		"format": "{:%H{{ ternary "\\n" ":" (eq .Values.bar.position "left") }}%M}",  // stacked in the sidebar, a line on top
 		"timezone": {{ .Values.timezone | quote }},
 		"justify": "center",
 		"interval": 5,
