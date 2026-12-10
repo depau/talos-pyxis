@@ -12,18 +12,20 @@ tolerations: []
 runtimeDir: /var/run/wl-dashboard
 timezone: UTC  # the clock and the pages' times
 
-# The screen, as sway names and turns it. The defaults are the Mi 9 Lite's panel in landscape.
+# The screen, as sway names and turns it. The defaults are the Mi 9 Lite's panel in landscape; transform 0 is
+# portrait (with bar.position top).
 display:
   output: DSI-1
   transform: 90
   scale: 2
 
-# The sidebar (waybar): the clock, the battery and a button per workspace.
+# The bar (waybar): the clock, the battery and a button per workspace. position: left (a sidebar) or top.
 bar:
+  position: left
   battery:  # the power supplies in /sys/class/power_supply; {} for none
     bat: qcom-battery
     adapter: pm660-charger
-  style: ""  # CSS in place of files/waybar.css
+  style: ""  # CSS in place of files/waybar.css and its geometry, files/waybar-<position>.css
 
 # The ambient light sensor easing the backlight: the Mi 9 Lite's, read over QRTR (host network).
 light:

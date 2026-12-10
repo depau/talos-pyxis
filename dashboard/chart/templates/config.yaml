@@ -6,4 +6,4 @@ metadata:
 data:
   sway.conf: {{ tpl (.Files.Get "files/sway.conf") . | quote }}
   waybar.jsonc: {{ tpl (.Files.Get "files/waybar.jsonc") . | quote }}
-  waybar.css: {{ .Values.bar.style | default (.Files.Get "files/waybar.css") | quote }}
+  waybar.css: {{ .Values.bar.style | default (print (.Files.Get "files/waybar.css") "\n" (.Files.Get (printf "files/waybar-%s.css" .Values.bar.position))) | quote }}

@@ -1,6 +1,4 @@
-/* Sidebar geometry (logical px at scale 2, ~8 px per mm): 64 wide; the notch is 37.5 deep and 77 tall, centred
-   (y 231-309); the rounded corners on this side have a 48 px radius. The top group ends above the notch, the
-   workspace buttons (~50 px, finger-sized, 32 px icons) start below it. */
+/* The bar's look; its geometry is in waybar-left.css (a sidebar) or waybar-top.css (a top bar). */
 * {
 	font-family: "Inter", "Font Awesome 7 Free";
 	font-size: 13px;
@@ -15,7 +13,6 @@ window#waybar {
 }
 
 #clock {
-	margin-top: 44px;
 	font-size: 19px;
 	font-weight: 800;
 	color: #f2f3f7;
@@ -23,7 +20,6 @@ window#waybar {
 
 /* Font Awesome's solid style is its 900 weight; the percentage stays Inter */
 #battery {
-	margin-top: 18px;
 	font-size: 12px;
 	font-weight: 900;
 	color: #8b9496;
@@ -33,13 +29,7 @@ window#waybar {
 #battery.warning:not(.charging) { color: #ffb000; }
 #battery.critical:not(.charging) { color: #ff3b30; }
 
-#workspaces {
-	margin-bottom: 40px;
-}
-
 #workspaces button {
-	padding: 9px 0;
-	margin: 4px 6px;
 	font-weight: 900;
 	color: #4a5153;
 	border-radius: 16px;
@@ -49,7 +39,6 @@ window#waybar {
    its own at the icons' private-use codepoints */
 #workspaces button label {
 	font-family: "Pyxis Icons", "Font Awesome 7 Free";
-	font-size: 32px;
 	/* the icons as drawn: a synthetic bold of the (regular-only) icon font thins zuko's ring and thickens the others */
 	font-weight: normal;
 }

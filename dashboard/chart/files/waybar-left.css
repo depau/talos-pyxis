@@ -1,0 +1,8 @@
+/* Sidebar geometry (landscape; logical px at scale 2, ~8 px per mm): 64 wide; the notch is 37.5 deep and 77
+   tall, centred (y 231-309); the rounded corners on this side have a 48 px radius. The top group ends above the
+   notch, the workspace buttons (~50 px, finger-sized, 32 px icons) start below it. */
+#clock { margin-top: 44px; }
+#battery { margin-top: 18px; }
+#workspaces { margin-bottom: 40px; }
+#workspaces button { padding: 9px 0; margin: 4px 6px; }
+#workspaces button label { font-size: 32px; }

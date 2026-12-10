@@ -5,18 +5,25 @@
 {{- $_ := set $persistent (toString (add $i 1)) list -}}
 {{- with $page.icon }}{{ $_ := set $icons (toString (add $i 1)) . }}{{ end -}}
 {{- end -}}
-// The sidebar, on the left in landscape (the Mi 9 Lite's notch side: pure black, so the notch disappears into
-// it). The notch is in the middle of the bar: the clock and battery sit above it, the workspaces below.
+{{- $side := eq .Values.bar.position "left" -}}
+{{- $br := ternary "\\n" " " $side -}}{{/* JSON for a line break, or a space: stacked in the sidebar, in a row on top */}}
+// The bar: a sidebar on the left in landscape, or along the top in portrait; on the Mi 9 Lite's notch side
+// either way, pure black, so the notch disappears into it. The notch is in the middle of the bar: the clock and
+// battery sit on one side of it, the workspaces on the other.
 {
 	"layer": "top",
-	"position": "left",
+	"position": {{ .Values.bar.position | quote }},
+{{- if $side }}
 	"width": 64,  // ~8 mm at scale 2: finger-sized
+{{- else }}
+	"height": 44,  // clears the notch (37.5 deep)
+{{- end }}
 	"spacing": 0,
 	"modules-left": {{ ternary (list "clock" "battery") (list "clock") (not (empty .Values.bar.battery)) | toJson }},
 	"modules-right": ["sway/workspaces"],
 
 	"clock": {
-		"format": "{:%H\n%M}",
+		"format": "{:%H{{ ternary "\\n" ":" $side }}%M}",
 		"timezone": {{ .Values.timezone | quote }},
 		"justify": "center",
 		"interval": 5,
@@ -30,10 +37,10 @@
 		"interval": 30,
 		"justify": "center",
 		"states": { "warning": 30, "critical": 15 },
-		"format": "<span size='16pt'>{icon}</span>\n{capacity}",
-		"format-charging": "<span size='16pt'>{icon}</span>\n<span size='8pt'>\uf0e7</span> {capacity}",
-		"format-plugged": "<span size='16pt'>{icon}</span>\n<span size='8pt'>\uf1e6</span> {capacity}",
-		"format-full": "<span size='16pt'>{icon}</span>\n<span size='8pt'>\uf1e6</span> {capacity}",
+		"format": "<span size='16pt'>{icon}</span>{{ $br }}{capacity}",
+		"format-charging": "<span size='16pt'>{icon}</span>{{ $br }}<span size='8pt'>\uf0e7</span> {capacity}",
+		"format-plugged": "<span size='16pt'>{icon}</span>{{ $br }}<span size='8pt'>\uf1e6</span> {capacity}",
+		"format-full": "<span size='16pt'>{icon}</span>{{ $br }}<span size='8pt'>\uf1e6</span> {capacity}",
 		"format-icons": ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"],
 		"tooltip": false
 	},

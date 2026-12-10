@@ -17,15 +17,16 @@ import sys
 
 
 def blank():
-    """The screen is black, bar aside (on the left, under a tenth of the width)."""
+    """The screen is black, bar aside (on the left or at the top: the first tenth of the width and height)."""
     shot = subprocess.run(["grim", "-s", "0.05", "-t", "ppm", "-"], capture_output=True).stdout
     try:
         magic, size, _, pixels = shot.split(b"\n", 3)  # P6, "<w> <h>", 255, RGB rows
-        w = int(size.split()[0])
+        w, h = map(int, size.split())
     except ValueError:
         return False
-    skip = w // 10 * 3
-    return magic == b"P6" and max(max(pixels[i + skip:i + w * 3]) for i in range(0, len(pixels), w * 3)) < 16
+    row, skip = w * 3, w // 10 * 3
+    rows = range(h // 10 * row, len(pixels), row)
+    return magic == b"P6" and max(max(pixels[i + skip:i + row]) for i in rows) < 16
 
 
 interval = float(sys.argv[1]) if len(sys.argv) > 1 else 60.0
