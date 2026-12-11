@@ -154,12 +154,20 @@ sway, waybar and a WebKit kiosk, plus the apps in `/usr/share/pyxis-dashboard/ap
 - `slideshow.py [seconds]`: shows the next workspace when none was switched to for a while (run from sway), and
   closes windows that stayed black for a whole turn (a wedged web view; the kiosk restarts).
 - `dashboard.py`: the cluster dashboards (`/?cluster=<name>`) and the TRMNL client (`/trmnl`).
+- `menu.py`, `menu.html`: the power menu. The power button shows it over the pages: the node's state, drain and
+  uncordon, reboot and power off (through the Talos API), and the USB-C port's data role (host for a USB
+  Ethernet adapter, device for USB networking to a router or PC) and power role (the phone powers the adapter
+  from its battery: only with no charger on the port, which it checks, and back to charging at a battery floor).
+- `netstatus.py`: the bar's network indicator: ETH or USB, amber NO API when the cluster doesn't answer, red NO
+  LINK.
 
 Also an icon font, "Pyxis Icons" (`dashboard/image/icons`: workspace icons for text-only places like waybar), and
 a Kubernetes wallpaper for empty workspaces.
 
 `dashboard/chart` deploys it: the compositor and the kiosk on the screen's node (DaemonSets: `nodeSelector`,
-required), and the server on any arm64 node (`server.nodeSelector`), which serves every screen.
+required), and the server on any arm64 node (`server.nodeSelector`), which serves every screen. The power menu
+is optional (`menu.enabled`); its reboot and power off need Talos API access for the release's namespace
+(`menu.talos`, and a `KubeTalosAPIAccessConfig` on the control plane allowing `os:operator`).
 GitHub Actions publishes it with each image, pinned to it, as `oci://ghcr.io/depau/talos-pyxis/charts/dashboard`.
 Its pods are privileged (display, input, backlight, GPU), so the namespace needs
 `pod-security.kubernetes.io/enforce: privileged`. `values.yaml` describes the rest; for example:

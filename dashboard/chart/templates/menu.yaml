@@ -1,0 +1,110 @@
+{{- if .Values.menu.enabled }}
+{{- $name := printf "%s-menu" .Release.Name }}
+# The power menu: the power button shows it over the pages (sway.conf). Its window and backend run beside the
+# compositor; privileged (the USB-C port and the charger in sysfs) on the host network (the node's own links).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+---
+# drain and uncordon this node, and count its pods
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Namespace }}-{{ $name }}
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, patch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+  - apiGroups: [""]
+    resources: [pods/eviction]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Namespace }}-{{ $name }}
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ .Release.Namespace }}-{{ $name }} }
+subjects:
+  - { kind: ServiceAccount, name: {{ $name }}, namespace: {{ .Release.Namespace }} }
+{{- if .Values.menu.talos }}
+---
+# Reboot and power off: Talos issues a talosconfig for os:operator into the Secret of the same name. Needs a
+# KubeTalosAPIAccessConfig on the control plane allowing os:operator for this namespace.
+apiVersion: talos.dev/v1alpha1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}-talos
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+spec:
+  roles: [os:operator]
+{{- end }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dashboard.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "dashboard.labels" . | nindent 6 }}
+      app.kubernetes.io/component: menu
+  template:
+    metadata:
+      labels: {{- include "dashboard.labels" . | nindent 8 }}
+        app.kubernetes.io/component: menu
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- include "dashboard.placement" .Values | nindent 6 }}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: menu
+          image: {{ include "dashboard.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              until WAYLAND_DISPLAY=$(ls /run/dashboard | grep -m1 '^wayland-[0-9]*$'); do sleep 2; done
+              export WAYLAND_DISPLAY
+              exec dbus-run-session python3 -u /usr/share/pyxis-dashboard/app/menu.py {{ $name }} {{ .Values.menu.port }}
+          env:
+            - { name: XDG_RUNTIME_DIR, value: /run/dashboard }
+            - { name: GDK_BACKEND, value: wayland }
+            - { name: TZ, value: {{ .Values.timezone | quote }} }
+            # WebKit's bubblewrap sandbox needs user namespaces the container doesn't give it
+            - { name: WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS, value: "1" }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+            - name: NODE_IP
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - { name: CLUSTER, value: {{ .Values.menu.cluster | quote }} }
+            - { name: BATTERY_FLOOR, value: {{ .Values.menu.battery.floor | quote }} }
+            - { name: BATTERY_MAH, value: {{ .Values.menu.battery.mah | quote }} }
+            - { name: DRAW_MA, value: {{ .Values.menu.battery.drawMa | quote }} }
+            {{- if .Values.menu.talos }}
+            - { name: TALOSCONFIG, value: /var/run/talos/config }
+            {{- end }}
+          securityContext: { privileged: true }  # sysfs: the port's roles, VBUS, the charger; the GPU
+          resources: {{- toYaml .Values.menu.resources | nindent 12 }}
+          volumeMounts:
+            - { name: run, mountPath: /run/dashboard }
+            - { name: dri, mountPath: /dev/dri }
+            {{- if .Values.menu.talos }}
+            - { name: talos, mountPath: /var/run/talos, readOnly: true }
+            {{- end }}
+      volumes:
+        - { name: run, hostPath: { path: {{ .Values.runtimeDir }}, type: DirectoryOrCreate } }
+        - { name: dri, hostPath: { path: /dev/dri } }
+        {{- if .Values.menu.talos }}
+        - { name: talos, secret: { secretName: {{ $name }}-talos } }
+        {{- end }}
+{{- end }}

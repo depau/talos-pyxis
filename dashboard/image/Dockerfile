@@ -16,11 +16,13 @@ RUN python3 /src/icons/font.py /PyxisIcons.ttf && \
 FROM alpine:3.23
 RUN apk add --no-cache \
 	sway waybar swaybg foot grim xkeyboard-config \
-	font-inter font-awesome-free font-noto-emoji font-dejavu \
+	font-inter font-awesome-free font-awesome-brands font-noto-emoji font-dejavu \
 	mesa-dri-gallium mesa-egl mesa-gbm mesa-gles \
 	libssc \
 	python3 py3-gobject3 gtk+3.0 webkit2gtk-4.1 dbus tzdata
 COPY --from=assets /PyxisIcons.ttf /usr/share/fonts/pyxis/
+# the power menu's reboot and power off, through the Talos API
+COPY --from=ghcr.io/siderolabs/talosctl:v1.14.7 /talosctl /usr/local/bin/talosctl
 COPY --from=assets /wallpaper-left.png /wallpaper-top.png /usr/share/pyxis-dashboard/
 COPY icons/*.svg /usr/share/pyxis-dashboard/icons/
 COPY app /usr/share/pyxis-dashboard/app

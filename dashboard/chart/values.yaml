@@ -25,6 +25,7 @@ bar:
   battery:  # the power supplies in /sys/class/power_supply; {} for none
     bat: qcom-battery
     adapter: pm660-charger
+  network: true  # how the node is connected: ETH or USB, amber NO API, red NO LINK
   style: ""  # CSS in place of files/waybar.css and its geometry, files/waybar-<position>.css
 
 # The ambient light sensor easing the backlight: the Mi 9 Lite's, read over QRTR (host network).
@@ -58,6 +59,21 @@ kiosk:
   slideshow: 30  # seconds on a workspace before the next one, restarted by a tap; 0: no slideshow
   resources:
     requests: { cpu: 50m, memory: 256Mi }
+
+# The power menu: the power button opens it over the pages, with this node's state and what's needed to move
+# or unplug it safely: drain and uncordon, reboot and power off, the USB-C port's data and power roles. Its
+# pod is privileged (sysfs) on the host network (the node's own links).
+menu:
+  enabled: false
+  port: 18091  # the backend, on the node's loopback (sway's power-button binding calls it)
+  # Reboot and power off through the Talos API: needs a KubeTalosAPIAccessConfig on the control plane that
+  # allows os:operator for this namespace. Without it those two are disabled.
+  talos: false
+  cluster: ""  # shown in the menu
+  # the battery floor for powering the USB-C port (back to sink below it), and the runtime estimate
+  battery: { floor: 20, mah: 4030, drawMa: 360 }
+  resources:
+    requests: { cpu: 10m, memory: 256Mi }
 
 compositor:
   resources:

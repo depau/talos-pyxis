@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>power menu</title>
+<style>
+/* OLED: true black ground, monochrome ink; amber and red only where something needs care. */
+:root {
+  --ground: #000; --ink: #e2e6e6; --dim: #8b9496; --unlit: #4a5153; --rule: #1f2324;
+  --caution: #ffb000; --warning: #ff3b30; --radius: 14px;
+  --sans: "Inter", sans-serif; --mono: "DejaVu Sans Mono", monospace;
+  --label: 11px; --caption: 12px; --body: 15px; --action: 17px; --title: 19px; --hint: 13px;
+  --headline: 34px; --figure: 96px; --tracking: .16em;
+}
+* { margin: 0; box-sizing: border-box; }
+html { background: var(--ground); overflow-x: hidden; overflow-y: auto; }
+::-webkit-scrollbar { width: 0; height: 0; }
+body { font: 400 var(--body)/1.35 var(--sans); color: var(--ink); cursor: none;
+       user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+/* the window is the screen below the top bar: 540x1106 in portrait; in landscape a centred column that scrolls */
+main { min-height: 100vh; max-width: 540px; margin: 0 auto; padding: 6px 30px 30px; display: flex; flex-direction: column; }
+.fa { font-family: "Font Awesome 7 Free"; font-weight: 900; font-style: normal; line-height: 1; display: inline-block; }
+[data-act], [data-hold] { cursor: none; }
+[data-act]:not(.off):active { background: var(--rule); }
+
+/* sheet header */
+.sh { flex: none; display: flex; align-items: center; gap: 14px; height: 72px; }
+.sh-d { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--ink); }
+.sh b { font-size: var(--title); font-weight: 800; letter-spacing: .3em; text-transform: uppercase; }
+.sh-s { flex: 1; min-width: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-x { flex: none; width: 56px; height: 56px; border-radius: 28px; background: var(--rule); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.sh-x:active { background: var(--unlit) !important; }
+.sh[data-state="cordoned"] .sh-d { background: var(--caution); }
+.sh[data-state="cordoned"] .sh-s { color: var(--caution); font-weight: 600; }
+.sh[data-state="notready"] .sh-d { background: var(--warning); }
+.sh[data-state="notready"] .sh-s { color: var(--warning); font-weight: 600; }
+
+/* stats */
+.rows { border-top: 1px solid var(--rule); }
+.st-k { font-size: var(--label); font-weight: 700; letter-spacing: var(--tracking); text-transform: uppercase; color: var(--dim); }
+.st-v { font-size: var(--body); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-d { font-family: var(--mono); font-size: var(--hint); color: var(--dim); white-space: nowrap; }
+.st[data-layout="row"] { display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 8px; height: 46px; border-bottom: 1px solid var(--rule); }
+.st[data-layout="tile"] { display: flex; flex-direction: column; gap: 5px; padding: 13px 16px 14px; border: 1px solid var(--rule); border-radius: var(--radius); min-width: 0; }
+.st[data-layout="tile"] .st-v { font-size: var(--action); font-weight: 700; }
+.st[data-tone="caution"] .st-v { color: var(--caution); }
+.st[data-tone="warning"] .st-v { color: var(--warning); }
+.st[data-tone="unknown"] .st-v { color: var(--unlit); font-weight: 500; }
+
+/* section label */
+.sl { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 9px; border-bottom: 1px solid var(--rule);
+      font-size: var(--label); font-weight: 700; letter-spacing: var(--tracking); text-transform: uppercase; color: var(--dim); }
+.sl-n { font-weight: 500; }
+.gap28 { margin-top: 28px; }
+.grid2 { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* actions */
+.ac { position: relative; display: flex; gap: 16px; border: 1px solid var(--rule); border-radius: var(--radius); }
+.ac-i { flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--rule); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.ac-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ac-t b { font-size: var(--action); font-weight: 600; }
+.ac-t small { font-size: var(--hint); color: var(--dim); line-height: 1.35; }
+.ac[data-layout="tile"] { flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; min-height: 132px; }
+.ac[data-layout="wide"] { align-items: center; padding: 16px; min-height: 78px; }
+.ac[data-tone="danger"] .ac-i { color: var(--warning); }
+.ac.off .ac-i { color: var(--unlit); }
+.ac.off b { color: var(--dim); font-weight: 500; }
+.ac.off small { color: var(--unlit); }
+
+/* USB-C role switch */
+.ports { margin-top: 14px; display: grid; gap: 18px; }
+.po { display: flex; flex-direction: column; gap: 8px; }
+.po-k { font-size: var(--label); font-weight: 700; letter-spacing: var(--tracking); text-transform: uppercase; color: var(--dim); }
+.po-c { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--rule); border-radius: var(--radius); }
+.po-o { height: 64px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--dim); }
+.po-o b { font-size: var(--title); font-weight: 600; }
+.po-o small { font-size: var(--hint); }
+.po[data-value="first"] .po-1, .po[data-value="second"] .po-2 { background: var(--rule); color: var(--ink); }
+.po[data-value="first"] .po-1 small, .po[data-value="second"] .po-2 small { color: var(--dim); }
+.po-n { display: flex; align-items: center; gap: 7px; font-size: var(--hint); color: var(--dim); }
+.po-l { display: none; flex: none; font-size: 10px; }
+.po[data-tone="caution"] .po-n { color: var(--caution); }
+.po[data-state="blocked"] .po-l { display: block; }
+.po[data-state="blocked"] .po-2 b { color: var(--unlit); font-weight: 500; }
+.po[data-state="blocked"] .po-2 small { color: var(--unlit); }
+.po[data-state="blocked"] .po-n { color: var(--ink); }
+
+/* notice */
+.nts { display: grid; gap: 12px; margin-bottom: 14px; }
+.nt { display: flex; gap: 14px; padding: 14px 16px; border: 1px solid var(--caution); border-radius: var(--radius); }
+.nt-i { flex: none; margin-top: 2px; color: var(--caution); font-size: 20px; }
+.nt b { display: block; font-size: var(--action); font-weight: 700; line-height: 1.3; color: var(--caution); text-wrap: balance; }
+.nt p { margin-top: 4px; font-size: var(--hint); line-height: 1.35; overflow-wrap: anywhere; }
+.nt[data-tone="warning"] { border-color: var(--warning); }
+.nt[data-tone="warning"] .nt-i, .nt[data-tone="warning"] b { color: var(--warning); }
+
+/* confirmation and progress */
+.kick { display: flex; align-items: center; gap: 10px; margin-top: 22px; font-size: var(--label); font-weight: 700; letter-spacing: var(--tracking); text-transform: uppercase; color: var(--dim); }
+.kick .fa { font-size: 14px; }
+.c { color: var(--caution); } .w { color: var(--warning); }
+h1 { font-size: var(--headline); font-weight: 800; line-height: 1.08; letter-spacing: -.01em; margin-top: 14px; }
+.lead { margin-top: 14px; color: var(--dim); }
+.cmp { margin-top: 24px; display: grid; grid-template-columns: 1fr 28px 1fr; align-items: center; gap: 8px; }
+.cmp > .fa { color: var(--dim); justify-self: center; font-size: 16px; }
+.foot { margin-top: auto; }
+.foot > div { display: grid; gap: 12px; }
+.foot p { margin-top: 12px; }
+.foot p, p.foot { text-align: center; font-size: var(--hint); color: var(--dim); }
+p.hint { margin-top: auto; padding-top: 16px; text-align: center; font-size: var(--hint); color: var(--dim); }
+
+/* steps */
+.sp { display: flex; align-items: flex-start; gap: 14px; padding: 9px 0; }
+.sp-m { flex: none; width: 28px; height: 28px; border-radius: 14px; border: 1px solid var(--unlit); display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+.sp-n { font-family: var(--mono); font-size: var(--hint); color: var(--dim); }
+.sp-c, .sp-s { display: none; }
+.sp-c { font-size: 12px; }
+.sp-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sp-t b { font-size: var(--body); font-weight: 600; }
+.sp-t small { font-size: var(--hint); color: var(--dim); line-height: 1.35; }
+.sp[data-state="todo"] .sp-t b { color: var(--dim); font-weight: 500; }
+.sp[data-state="todo"] .sp-t small { color: var(--unlit); }
+.sp[data-state="done"] .sp-m { border-color: var(--rule); background: var(--rule); color: var(--ink); }
+.sp[data-state="done"] .sp-n, .sp[data-state="doing"] .sp-n { display: none; }
+.sp[data-state="done"] .sp-c { display: block; }
+.sp[data-state="done"] .sp-t b { color: var(--dim); font-weight: 500; }
+.sp[data-state="doing"] .sp-m { border-color: var(--ink); }
+.sp[data-state="doing"] .sp-s { display: block; width: 10px; height: 10px; border-radius: 5px; background: var(--ink); }
+.sp[data-state="doing"] .sp-t b { font-weight: 700; }
+
+/* buttons */
+.bt { height: 56px; border-radius: var(--radius); border: 1px solid var(--unlit); display: flex; align-items: center; justify-content: center; font-size: var(--action); font-weight: 600; }
+.hb { position: relative; overflow: hidden; height: 72px; border-radius: var(--radius); border: 1.5px solid var(--warning); display: flex; align-items: center; justify-content: space-between;
+      padding: 0 22px; color: var(--warning); touch-action: none; --hold: 0%; }
+.hb-f { position: absolute; left: 0; top: 0; bottom: 0; width: var(--hold); background: var(--warning); opacity: .3; }
+.hb-l { position: relative; font-size: var(--action); font-weight: 700; }
+.hb-h { position: relative; font-family: var(--mono); font-size: var(--hint); color: var(--dim); }
+.hb[data-tone="caution"] { border-color: var(--caution); color: var(--caution); }
+.hb[data-tone="caution"] .hb-f { background: var(--caution); }
+
+/* drain progress */
+.fig { display: flex; align-items: flex-end; gap: 22px; margin-top: 22px; }
+.fig > span:first-child { font-family: var(--mono); font-size: var(--figure); line-height: .86; letter-spacing: -.04em; }
+.fig .st-k { display: block; }
+.fig .st-d { display: block; margin-top: 6px; }
+.seg { margin-top: 24px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.seg i { height: 4px; background: var(--rule); }
+.seg i.on { background: var(--ink); }
+.dr { display: flex; align-items: baseline; gap: 10px; height: 40px; line-height: 40px; border-bottom: 1px solid var(--rule); font-size: var(--hint); color: var(--dim); white-space: nowrap; }
+.dr-n { font-family: var(--mono); color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.dr-c { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.dr-s { font-weight: 700; }
+.dr[data-state="moving"] .dr-s { color: var(--ink); }
+.dr[data-state="moved"] .dr-n, .dr[data-state="moved"] .dr-c, .dr[data-state="moved"] .dr-s { color: var(--unlit); }
+.dr[data-state="stays"] .dr-n { color: var(--dim); }
+.big { margin-top: clamp(24px, 14vh, 150px); font-size: 56px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+const app = document.getElementById("app");
+const HOLD_MS = { source: 3000, poweroff: 2000, reboot: 2000, host: 2000, device: 2000 };
+const IDLE_MS = 30000, FLASH_MS = 4000, START_MS = 10000;
+const I = { x: "\uf00d", eject: "\uf052", play: "\uf04b", reboot: "\uf01e", power: "\uf011", lock: "\uf023", warn: "\uf071",
+            bolt: "\uf0e7", next: "\uf054", swap: "\uf362", check: "\uf00c", done: "\uf058" };
+
+let S = null;              // last /api/state
+let view = "main";         // main | source | poweroff | reboot | host | device
+let shownSeen = null, armed = false, touched = Date.now();
+let flashMsg = "", flashUntil = 0;
+let hold = null;           // the press in progress on a hold button
+let busy = null;           // {kind, until}: a finished hold waiting for its effect
+let dirty = false, lastHTML = "", seq = 0, applied = 0;
+let lastNs = {};           // movable pods by namespace before an operation: the drain rows' totals
+const ops = {};            // per operation (by start time): namespace totals, drain duration
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "—";
+const dur = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? (r ? `${h} h ${r} min` : `${h} h`) : `${r} min`; };
+const speed = s => s == null ? null : s >= 1000 ? `${+(s / 1000).toFixed(1)} Gb/s` : `${s} Mb/s`;
+const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const now = () => Date.now() / 1000;
+
+// ---------- state ----------
+
+async function poll() {
+  const n = ++seq;
+  let s;
+  try { s = await (await fetch("/api/state", { cache: "no-store" })).json(); } catch (e) { return; }
+  if (n < applied) return;  // an older answer arriving late
+  applied = n;
+  S = s;
+  if (S.shown !== shownSeen) {
+    // shown again: start over from the main state
+    if (shownSeen !== null || S.shown > 0) { armed = true; touched = Date.now(); }
+    shownSeen = S.shown; view = "main"; busy = null; dropHold();
+  }
+  const o = S.operation;
+  if (!o) { if (S.node.pods) lastNs = S.node.pods.by_namespace; }
+  else {
+    const m = ops[o.started] ??= { tot: { ...lastNs }, drained: null };
+    for (const [ns, c] of Object.entries(o.by_namespace || {})) m.tot[ns] = Math.max(m.tot[ns] || 0, c);
+    if (o.step === "shutting-down" && m.drained == null) m.drained = Math.max(0, Math.round(now() - o.started));
+    if (busy) { busy = null; view = "main"; }
+  }
+  render();
+}
+
+async function loop() { await poll(); setTimeout(loop, 1000); }
+
+async function post(path, body) {
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    if (r.ok) { poll(); return true; }
+    const j = await r.json().catch(() => ({}));
+    flash(j.error || `${r.status} ${r.statusText}`);
+  } catch (e) { flash("The menu service does not answer"); }
+  return false;
+}
+
+function flash(msg) { flashMsg = msg; flashUntil = Date.now() + FLASH_MS; render(); }
+
+const running = () => {
+  const o = S && S.operation;
+  return !!o && (o.step === "draining" || o.step === "shutting-down" || (o.step === "done" && o.kind !== "drain"));
+};
+
+// ---------- actions ----------
+
+function act(name, arg) {
+  switch (name) {
+    case "close": view = "main"; busy = null; armed = false; render(); post("/api/close"); break;
+    case "cancel": view = "main"; render(); break;
+    case "confirm": view = arg; render(); break;
+    case "drain": post("/api/drain"); break;
+    case "uncordon": post("/api/uncordon"); break;
+    case "stop": post("/api/cancel"); break;
+    case "sink": post("/api/power-role", { role: "sink" }); break;
+  }
+}
+
+async function held(kind) {
+  busy = { kind, until: Date.now() + START_MS };
+  render();
+  const ok = kind === "source" ? await post("/api/power-role", { role: "source" })
+           : kind === "host" || kind === "device" ? await post("/api/data-role", { role: kind })
+           : await post(`/api/${kind}`);
+  if (!ok) { busy = null; render(); return; }
+  // reboot and power off: stay on the full bar until the operation shows up
+  if (kind !== "poweroff" && kind !== "reboot") { busy = null; view = "main"; render(); }
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-act]");
+  if (t && !t.classList.contains("off")) act(t.dataset.act, t.dataset.arg);
+});
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+document.addEventListener("pointerdown", e => {
+  touched = Date.now();
+  const t = e.target.closest("[data-hold]");
+  if (!t || hold || busy) return;
+  e.preventDefault();
+  t.setPointerCapture(e.pointerId);
+  hold = { el: t, id: e.pointerId, t0: performance.now(), kind: t.dataset.hold };
+  hold.raf = requestAnimationFrame(fill);
+}, true);
+
+function fill() {
+  if (!hold) return;
+  const p = Math.min(1, (performance.now() - hold.t0) / HOLD_MS[hold.kind]);
+  hold.el.style.setProperty("--hold", `${p * 100}%`);
+  if (p < 1) { hold.raf = requestAnimationFrame(fill); return; }
+  const kind = hold.kind;
+  hold = null;
+  held(kind);
+}
+
+function dropHold() {
+  if (!hold) return;
+  cancelAnimationFrame(hold.raf);
+  hold.el.style.setProperty("--hold", "0%");
+  hold = null;
+  if (dirty) render();
+}
+
+function release(e) { touched = Date.now(); if (hold && e.pointerId === hold.id) dropHold(); }
+document.addEventListener("pointerup", release, true);
+document.addEventListener("pointercancel", release, true);
+document.addEventListener("pointermove", e => {
+  if (!hold || e.pointerId !== hold.id) return;
+  const r = hold.el.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dropHold();  // slid off: let go
+}, true);
+
+// idle close, flash expiry, the start window of reboot and power off
+setInterval(() => {
+  if (!S) return;
+  if (running() || hold) touched = Date.now();  // progress never closes; the 30 s start when it ends
+  if (busy && Date.now() > busy.until) { busy = null; view = "main"; }
+  if (armed && Date.now() - touched >= IDLE_MS) { view = "main"; armed = false; post("/api/close"); }
+  render();
+}, 250);
+
+// ---------- views ----------
+
+function render() {
+  if (!S) return;
+  if (hold) { dirty = true; return; }  // never replace a button under a finger
+  dirty = false;
+  if (flashMsg && Date.now() > flashUntil) flashMsg = "";
+  const html = running() ? (S.operation.step === "draining" ? progress() : goingDown()) : view === "main" ? main() : confirm();
+  if (html !== lastHTML) { app.innerHTML = html; lastHTML = html; }
+}
+
+function status() {
+  const o = S.operation, n = S.node, net = S.network;
+  if (running()) {
+    if (o.step === "draining") return ["cordoned", "Cordoned · draining"];
+    return ["cordoned", o.kind === "reboot" ? "Drained · rebooting" : "Drained · powering off"];
+  }
+  const pods = n.pods ? ` · ${plural(n.pods.total, "pod")}` : "";
+  if (!net.api) return ["notready", (net.link ? "Cluster unreachable" : "No link") + (S.battery.state === "on battery" ? " · on battery" : "")];
+  if (n.ready === false) return ["notready", "Not ready" + pods];
+  if (n.cordoned) return ["cordoned", "Cordoned" + pods];
+  return ["ready", "Ready" + pods];
+}
+
+function header(close) {
+  const [st, sub] = status();
+  return `<div class="sh" data-state="${st}"><i class="sh-d"></i><b>${esc(S.node.name)}</b><span class="sh-s">${esc(sub)}</span>`
+    + (close ? `<span class="sh-x fa" data-act="close">${I.x}</span>` : "") + `</div>`;
+}
+
+const notice = (tone, title, text, icon = I.warn) =>
+  `<div class="nt" data-tone="${tone}"><span class="nt-i fa">${icon}</span><div><b>${esc(title)}</b>${text ? `<p>${esc(text)}</p>` : ""}</div></div>`;
+const flashed = () => flashMsg ? notice("warning", flashMsg) : "";
+const stat = (layout, tone, k, v, d) =>
+  `<div class="st" data-layout="${layout}" data-tone="${tone}"><span class="st-k">${esc(k)}</span><span class="st-v">${esc(v)}</span><span class="st-d">${esc(d)}</span></div>`;
+const label = (text, note) => `<div class="sl"><span>${esc(text)}</span><span class="sl-n">${note ? esc(note) : "&nbsp;"}</span></div>`;
+const step = (state, i, title, text) =>
+  `<div class="sp" data-state="${state}"><span class="sp-m"><span class="sp-n">${i}</span><i class="sp-c fa">${I.check}</i><i class="sp-s"></i></span>`
+  + `<span class="sp-t"><b>${esc(title)}</b><small>${esc(text)}</small></span></div>`;
+const action = ({ layout = "tile", tone = "normal", icon, title, hint, act, arg, off }) =>
+  `<div class="ac${off ? " off" : ""}" data-layout="${layout}" data-tone="${tone}" data-act="${act}"${arg ? ` data-arg="${arg}"` : ""}>`
+  + `<span class="ac-i fa">${icon}</span><span class="ac-t"><b>${esc(title)}</b><small>${esc(hint)}</small></span></div>`;
+
+function role({ label: k, a, ah, b, bh, value, state = "enabled", tone = "normal", note, actA = "", actB = "" }) {
+  return `<div class="po" data-value="${value}" data-state="${state}" data-tone="${tone}"><span class="po-k">${esc(k)}</span><div class="po-c">`
+    + `<span class="po-o po-1"${actA}><b>${a}</b><small>${ah}</small></span><span class="po-o po-2"${actB}><b>${b}</b><small>${bh}</small></span></div>`
+    + `<span class="po-n"><i class="po-l fa">${I.lock}</i><span>${esc(note)}</span></span></div>`;
+}
+
+function rows() {
+  const net = S.network, b = S.battery, u = S.usb;
+  const link = { ethernet: "Ethernet", usb: "USB" }[net.link];
+  const netV = link ? [link, speed(net.speed), net.api ? null : "no API"].filter(Boolean).join(" · ") : "No link";
+  const battV = `${b.percent}% · ${{ held: "held at storage level", charging: "charging", full: "full", "on battery": "on battery" }[b.state] ?? b.state}`;
+  const battD = b.state === "on battery" && b.minutes_to_floor != null ? `${dur(b.minutes_to_floor)} to ${b.floor}%` : b.voltage != null ? `${b.voltage.toFixed(2)} V` : "";
+  const source = u.power_role === "source";
+  return `<div class="rows">`
+    + stat("row", !link ? "warning" : net.api ? "normal" : "caution", "Network", netV, net.address || "no address")
+    + stat("row", b.state === "on battery" ? "caution" : "normal", "Battery", battV, battD)
+    + stat("row", "normal", "USB-C", `${cap(u.data_role)} · ${cap(u.power_role)}${source ? " · running the adapter" : ""}`, source ? "5 V out" : u.charger ? "charger in" : "no charger")
+    + `</div>`;
+}
+
+function main() {
+  const n = S.node, net = S.network, b = S.battery, u = S.usb, a = S.actions, o = S.operation;
+  const source = u.power_role === "source";
+  const toFloor = b.minutes_to_floor != null ? ` About ${dur(b.minutes_to_floor)} to ${b.floor}%.` : "";
+  const notes = [
+    flashed(),
+    o && o.step === "failed" ? notice("warning", `${{ drain: "Drain", reboot: "Reboot", poweroff: "Power off" }[o.kind]} failed`, o.error) : "",
+    source ? notice("caution", "Switch to Sink before plugging the charger back in", `One tap on Sink below, no hold.${toFloor}`) : "",
+  ].join("");
+
+  let nodeTile, nodeNote = "Reversible";
+  if (!net.api) {
+    nodeNote = "Unknown";
+    nodeTile = action({ layout: "wide", icon: I.eject, title: "Drain node", hint: "Cluster unreachable: node state unknown", act: "drain", off: true });
+  } else if (n.cordoned) {
+    nodeTile = action({ layout: "wide", icon: I.play, title: "Uncordon", hint: "Let pods run here again", act: "uncordon" });
+  } else {
+    nodeTile = action({ layout: "wide", icon: I.eject, title: "Drain node", act: "drain",
+                        hint: `Cordon, move ${n.pods ? plural(n.pods.movable, "pod") : "its pods"}. 10–60 s` });
+  }
+
+  const data = role({ label: "Data role", a: "Host", ah: "Ethernet adapter", b: "Device", bh: "Router or PC", tone: "caution",
+    value: u.data_role === "device" ? "second" : "first", note: "Switching cuts the network",
+    actA: u.data_role === "device" ? ` data-act="confirm" data-arg="host"` : "",
+    actB: u.data_role === "device" ? "" : ` data-act="confirm" data-arg="device"` });
+  const power = source
+    ? role({ label: "Power role", a: "Sink", ah: "Charges from the adapter", b: "Source", bh: "Powers the adapter", value: "second",
+             note: `At ${b.floor}% it switches to Sink by itself and the network drops`, actA: ` data-act="sink"` })
+    : u.charger
+    ? role({ label: "Power role", a: "Sink", ah: "Charges from the adapter", b: "Source", bh: "Powers the adapter", value: "first",
+             state: "blocked", note: "Unplug the charger from the adapter first" })
+    : role({ label: "Power role", a: "Sink", ah: "Charges from the adapter", b: "Source", bh: "Powers the adapter", value: "first",
+             note: "Source runs the adapter from the battery", actB: ` data-act="confirm" data-arg="source"` });
+
+  const drained = n.cordoned && net.api && n.pods && n.pods.movable === 0;
+  const powerNote = !a.reboot && !a.poweroff ? "No Talos API access" : drained ? "Already drained · hold to confirm" : "Drains first · hold to confirm";
+  return header(true)
+    + (notes ? `<div class="nts">${notes}</div>` : "")
+    + rows()
+    + `<div class="gap28">${label("Node", nodeNote)}</div><div style="margin-top:12px">${nodeTile}</div>`
+    + `<div class="gap28">${label("USB-C port", source ? "Back to Sink: one tap" : "Hold to confirm")}</div><div class="ports">${data}${power}</div>`
+    + `<div class="gap28">${label("Power", powerNote)}</div><div class="grid2">`
+    + action({ tone: "danger", icon: I.reboot, title: "Reboot", hint: a.reboot ? "Back in 2 min, then uncordon" : "No Talos API access", act: "confirm", arg: "reboot", off: !a.reboot })
+    + action({ tone: "danger", icon: I.power, title: "Power off", hint: a.poweroff ? "Dark screen: safe to unplug" : "No Talos API access", act: "confirm", arg: "poweroff", off: !a.poweroff })
+    + `</div><p class="hint">Closes by itself after 30 s untouched · or press the power button again</p>`;
+}
+
+function confirm() {
+  const n = S.node, net = S.network, b = S.battery, name = n.name;
+  const moving = `${n.pods ? `${plural(n.pods.movable, "pod")} move` : "Its pods move"} to other nodes. This menu stays up.`;
+  const linkNow = net.link === "ethernet" ? `eth0${net.speed ? ` · ${speed(net.speed)}` : ""}` : net.link === "usb" ? `usb0${net.speed ? ` · ${speed(net.speed)}` : ""}` : "no link";
+  let c;
+  switch (view) {
+    case "source":
+      c = { icon: I.bolt, tone: "w", kick: "USB-C power role", title: "Switch to Source?",
+            lead: "The phone powers the USB-C Ethernet adapter from its own battery. The link comes up in about 3 s.",
+            cmp: [["Now · sink", net.link === "usb" ? "Router or PC" : net.link ? "Ethernet adapter" : "Adapter unpowered", `no charger · ${net.link ? linkNow : "no link"}`],
+                  ["After · source", "Powers the adapter", "5 V out on VBUS"]],
+            notice: notice("warning", "Never two power sources on one adapter", "The phone sees no charger now. Keep it that way while sourcing: no charger and no powered hub on the adapter. Two sources fight on VBUS and can damage the phone, the adapter and the charger."),
+            steps: [[b.minutes_to_floor != null ? `Runs from the battery: about ${dur(b.minutes_to_floor)} to ${b.floor}%` : `Runs from the battery down to ${b.floor}%`, `Estimate from ${b.percent}% at the measured draw.`],
+                    [`At ${b.floor}% it switches back to Sink by itself`, "The adapter loses power and the network drops."],
+                    ["Before the charger goes back in", "Switch to Sink in this menu first: one tap, no hold."]],
+            hold: ["danger", "Charger unplugged · hold to source"],
+            foot: "Check the adapter: no charger, no powered hub. Let go early to stop." };
+      break;
+    case "poweroff":
+      c = { icon: I.power, tone: "w", kick: "Power off", title: `Power off ${name}?`, note: "About 1 min",
+            lead: "The screen goes dark and the phone is safe to unplug from power and Ethernet. To start it again, hold the power button.",
+            steps: [["Cordon and drain", moving], ["Power off", "Talos shuts down, about 10 s"], ["The screen goes dark", "Safe to unplug"]],
+            hold: ["danger", "Hold to power off"], foot: "Nothing starts until the bar is full. Let go early to stop." };
+      break;
+    case "reboot":
+      c = { icon: I.reboot, tone: "w", kick: "Reboot", title: `Reboot ${name}?`, note: "About 3 min",
+            lead: `${name} drains, restarts and is back in about 2 min. It stays cordoned until you uncordon it from this menu.`,
+            steps: [["Cordon and drain", moving], ["Reboot", "Talos restarts, back in about 2 min"], ["Uncordon", "From this menu, once it is back"]],
+            hold: ["danger", "Hold to reboot"], foot: "Nothing starts until the bar is full. Let go early to stop." };
+      break;
+    default: {  // host or device
+      const dev = view === "device", pods = n.pods ? `Its ${plural(n.pods.total, "pod")} keep running` : "Its pods keep running";
+      c = { icon: I.swap, tone: "c", kick: "USB-C data role", title: `Switch to ${view} mode?`,
+            cmp: dev ? [["Now · host", "Ethernet adapter", linkNow], ["After · device", "Router or PC", "usb0 · it drives it"]]
+                     : [["Now · device", "Router or PC", linkNow], ["After · host", "Ethernet adapter", "eth0 · the phone drives it"]],
+            notice: notice("caution", "This cuts the network link",
+              `${name} drops off ${S.node.cluster}, and shows Not ready there, until ${dev ? "a router or PC answers on usb0" : "the Ethernet adapter links up on eth0"}. ${pods}: nothing is drained.`),
+            steps: dev ? [["The port switches to device mode", "The Ethernet link goes down at once"], ["Swap the cable", "Unplug the adapter, plug in the router or PC"],
+                          ["The link comes up on usb0", `Same address${net.address ? `, ${net.address}` : ""}`]]
+                       : [["The port switches to host mode", "The USB link goes down at once"], ["Swap the cable", "Unplug the router or PC, plug in the adapter"],
+                          ["The link comes up on eth0", `Same address${net.address ? `, ${net.address}` : ""}`]],
+            hold: ["caution", `Hold to switch to ${view}`], foot: "Wrong cable? Switch back here: this menu works without the network." };
+    }
+  }
+  const full = busy && busy.kind === view;
+  return header(true)
+    + `<div class="kick"><span class="fa ${c.tone}">${c.icon}</span>${esc(c.kick)}</div><h1>${esc(c.title)}</h1>`
+    + (c.lead ? `<p class="lead">${esc(c.lead)}</p>` : "")
+    + (c.cmp ? `<div class="cmp">${stat("tile", "normal", ...c.cmp[0])}<span class="fa">${I.next}</span>${stat("tile", "normal", ...c.cmp[1])}</div>` : "")
+    + (c.notice ? `<div style="margin-top:16px">${c.notice}</div>` : "")
+    + `<div style="margin-top:30px">${label("What happens", c.note)}</div><div style="margin-top:8px">${c.steps.map((s, i) => step("plan", i + 1, ...s)).join("")}</div>`
+    + `<div class="foot" style="padding-top:24px"><div>${flashed()}`
+    + `<div class="hb" data-tone="${c.hold[0]}" data-hold="${view}" style="--hold:${full ? 100 : 0}%"><i class="hb-f"></i><span class="hb-l">${esc(full ? "Starting…" : c.hold[1])}</span><small class="hb-h">${HOLD_MS[view] / 1000} s</small></div>`
+    + `<div class="bt" data-act="cancel">Cancel</div></div><p>${esc(c.foot)}</p></div>`;
+}
+
+const KIND = {
+  drain: { icon: I.eject, tone: "", name: "Drain node",
+           steps: [["Stays cordoned", "Uncordon from this menu to take pods again"]] },
+  poweroff: { icon: I.power, tone: "w", name: "Power off",
+              steps: [["Power off", "Starts by itself when the last pod has moved"], ["The screen goes dark", "Safe to unplug"]] },
+  reboot: { icon: I.reboot, tone: "w", name: "Reboot",
+            steps: [["Reboot", "Starts by itself when the last pod has moved"], ["Back in about 2 min", "It uncordons itself"]] },
+};
+
+function progress() {
+  const o = S.operation, k = KIND[o.kind], m = ops[o.started], name = S.node.name;
+  const total = o.pods_total, left = o.pods_left;
+  const nss = Object.keys(m.tot).filter(ns => m.tot[ns] > 0).sort();
+  const nsRows = nss.map(ns => {
+    const t = m.tot[ns], l = (o.by_namespace || {})[ns] || 0;
+    const [st, s] = l === 0 ? ["moved", "Moved"] : l < t ? ["moving", `${l} left`] : ["waiting", "Waiting"];
+    return `<div class="dr" data-state="${st}"><span class="dr-n">${esc(ns)}</span><span class="dr-c">${plural(t, "pod")}</span><span class="dr-s">${s}</span></div>`;
+  }).join("");
+  const p = S.node.pods, stays = p && p.total > p.movable
+    ? `<div class="dr" data-state="stays"><span class="dr-n">${plural(p.total - p.movable, "pod")}</span><span class="dr-c">this menu, the dashboard, DaemonSets</span><span class="dr-s">Stay</span></div>` : "";
+  return header(false)
+    + `<div class="kick"><span class="fa ${k.tone}">${k.icon}</span>${k.name} · step 1 of ${k.steps.length + 1}</div>`
+    + `<div class="fig"><span>${left}</span><span style="padding-bottom:6px"><span class="st-k">${left === 1 ? "Pod" : "Pods"} left to move</span>`
+    + `<span class="st-d">of ${total} · ${mmss(Math.max(0, Math.floor(now() - o.started)))} elapsed</span></span></div>`
+    + (total > 0 ? `<div class="seg">${Array.from({ length: total }, (_, i) => `<i${i < total - left ? ' class="on"' : ""}></i>`).join("")}</div>` : "")
+    + `<div style="margin-top:34px">${label("By namespace", `${plural(total, "pod")} to move · ${left} left`)}</div>${nsRows}${stays}`
+    + `<div style="margin-top:26px">${step("doing", 1, "Cordon and drain", `Cordoned at ${clock(o.started)}. Moving pods, 10–60 s`)}`
+    + k.steps.map((s, i) => step("todo", i + 2, ...s)).join("") + `</div>`
+    + (o.kind === "drain"
+      ? `<div class="foot" style="padding-top:24px"><div>${flashed()}<div class="bt" data-act="stop">Cancel and uncordon</div></div>`
+        + `<p>You can still cancel: ${esc(name)} is uncordoned and takes pods again.</p></div>`
+      // Talos drains for a reboot or power off: it can't be called back
+      : `<div class="foot" style="padding-top:24px"><div>${flashed()}</div>`
+        + `<p>Talos is draining ${esc(name)} for the ${o.kind === "reboot" ? "reboot" : "power off"}: it can't be cancelled now.</p></div>`);
+}
+
+function goingDown() {
+  const o = S.operation, m = ops[o.started], name = S.node.name, reboot = o.kind === "reboot";
+  const moved = `${plural(o.pods_total, "pod")} moved${m.drained != null ? ` in ${m.drained} s` : ""}`;
+  return header(false)
+    + `<div class="big fa">${I.done}</div>`
+    + `<h1 style="margin-top:26px">${reboot ? "Rebooting, back in about 2 min" : "Safe to unplug when the screen goes dark"}</h1>`
+    + `<p class="lead">${esc(name)} is ${reboot ? "restarting. This menu comes back with it." : "shutting down. About 10 seconds."}</p>`
+    + `<div style="margin-top:30px;padding-top:12px;border-top:1px solid var(--rule)">`
+    + step("done", 1, "Cordoned and drained", moved)
+    + (reboot ? step("doing", 2, "Rebooting", "Talos is restarting") + step("todo", 3, "Back in about 2 min", "Then uncordon from this menu")
+              : step("doing", 2, "Powering off", "Talos is shutting down") + step("todo", 3, "The screen goes dark", "Then unplug power and Ethernet"))
+    + `</div><p class="foot">It is too late to cancel.${reboot ? "" : " To start it again, hold the power button."}<br>When it is back, uncordon from this menu.</p>`;
+}
+
+loop();
+</script>
+</body>
+</html>

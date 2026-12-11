@@ -13,7 +13,10 @@
 	"position": {{ .Values.bar.position | quote }},
 	"{{ ternary "width" "height" (eq .Values.bar.position "left") }}": 64,  // ~8 mm at scale 2: finger-sized
 	"spacing": 0,
-	"modules-left": {{ ternary (list "clock" "battery") (list "clock") (not (empty .Values.bar.battery)) | toJson }},
+{{- $left := list "clock" }}
+{{- if .Values.bar.battery }}{{ $left = append $left "battery" }}{{ end }}
+{{- if .Values.bar.network }}{{ $left = append $left "custom/network" }}{{ end }}
+	"modules-left": {{ toJson $left }},
 	"modules-right": ["sway/workspaces"],
 
 	"clock": {
@@ -36,6 +39,16 @@
 		"format-plugged": "<span size='16pt'>{icon}</span>\n<span size='8pt'>\uf1e6</span> {capacity}",
 		"format-full": "<span size='16pt'>{icon}</span>\n<span size='8pt'>\uf1e6</span> {capacity}",
 		"format-icons": ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"],
+		"tooltip": false
+	},
+{{- end }}
+{{- if .Values.bar.network }}
+	// How the node is connected: ETH or USB, amber NO API, red NO LINK (the image's netstatus.py).
+	"custom/network": {
+		"exec": "python3 /usr/share/pyxis-dashboard/app/netstatus.py",
+		"return-type": "json",
+		"interval": 5,
+		"justify": "center",
 		"tooltip": false
 	},
 {{- end }}

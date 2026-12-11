@@ -29,6 +29,14 @@ window#waybar {
 #battery.warning:not(.charging) { color: #ffb000; }
 #battery.critical:not(.charging) { color: #ff3b30; }
 
+#custom-network {
+	font-size: 12px;
+	font-weight: 900;
+	color: #8b9496;
+}
+#custom-network.noapi { color: #ffb000; }
+#custom-network.nolink { color: #ff3b30; }
+
 #workspaces button {
 	font-weight: 900;
 	color: #4a5153;

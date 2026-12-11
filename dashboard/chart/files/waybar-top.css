@@ -4,6 +4,7 @@
    radius. */
 #clock { margin-left: 32px; }
 #battery { margin-left: 18px; }
+#custom-network { margin-left: 14px; }
 #workspaces { margin-right: 26px; }
 #workspaces button { padding: 0 9px; margin: 6px 4px; }
 #workspaces button label { font-size: 32px; }
