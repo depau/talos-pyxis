@@ -29,8 +29,8 @@ flowchart LR
 
 - **DTB** (`dtb/mkabl.py`): ABL picks the DTB by `qcom,msm-id`/`board-id` and applies the stock `dtbo` overlay to
   it. The generator fixes the upstream msm-id typo, matches the stock board-id, and gives the stock overlay's 153
-  labels a disabled dummy subtree to land in. It also caps the battery charge: the charger stops at 4.10 V instead
-  of 4.40 V (about 75 %), better for a battery that stays plugged in.
+  labels a disabled dummy subtree to land in. It also caps the battery charge: the charger holds it at 3.85 V, a
+  storage level (about half charged), instead of 4.40 V, for a battery that stays plugged in.
 - **Initramfs**: ABL can't load the full Talos initramfs, so `boot` holds a small one: Talos' own `/init`, kmod,
   busybox and the kernel modules. `initramfs/init` brings up the USB gadget (serial console + RNDIS), copies the
   Talos rootfs from the `rawdump` partition (128 MiB, unused by Android) and execs Talos.

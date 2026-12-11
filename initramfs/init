@@ -68,4 +68,23 @@ umount /sys/kernel/config 2>/dev/null
 	chroot $S /usr/bin/hexagonrpcd -f /dev/fastrpc-adsp-secure -d adsp -s -R /usr/share/qcom/sdm670/Xiaomi/pyxis >/dev2/null 2>&1 </dev2/null
 	sleep 1
   done ) &
+# Battery: the charger stops charging at the float voltage (the device tree's charge limit) and holds the battery
+# there, but can't bring down one charged higher (by another OS, or before the limit was lowered): it would idle
+# there, full and ageing. Run the phone from the battery while plugged in (USB input suspended) until, under that
+# load, it's 100 mV below the limit; the charger then tops it up to the limit and holds it. Never below 20 %.
+# The PMIC keeps the suspension across a reboot: start with the input on.
+( export PATH=/pxt; B=/pxs/class/power_supply
+  while [ ! -e $B/pm660-charger/status ] || [ ! -e $B/qcom-battery/voltage_now ]; do sleep 5; done
+  echo 1 > $B/pm660-charger/status; on=1
+  while sleep 30; do
+	read -r max < $B/qcom-battery/constant_charge_voltage_max && read -r v < $B/qcom-battery/voltage_now &&
+		read -r pct < $B/qcom-battery/capacity || continue
+	if [ $on = 1 ] && [ "$v" -gt $((max + 100000)) ] && [ "$pct" -gt 20 ]; then
+		echo 0 > $B/pm660-charger/status && on=0
+		echo "TALOS-WRAP: battery at $v uV ($pct %), above the $max uV limit: running from it" > /dev2/kmsg
+	elif [ $on = 0 ] && { [ "$v" -le $((max - 100000)) ] || [ "$pct" -le 20 ]; }; then
+		echo 1 > $B/pm660-charger/status && on=1
+		echo "TALOS-WRAP: battery at $v uV ($pct %): back on USB" > /dev2/kmsg
+	fi
+  done ) &
 exec /talos-init

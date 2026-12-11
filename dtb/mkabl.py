@@ -17,9 +17,10 @@ ABL picks the DTB by qcom,msm-id/board-id and then applies the stock dtbo overla
   no PC answers on the USB link, for a USB Ethernet dongle). The ID-pin extcon goes: following it, the
   controller flips back to peripheral once a PD charger on the dongle negotiates.
 - compatible: the device's own, as nura ships it, instead of the upstream MTP one.
-- Charge limit: the phone stays plugged in, so the charger's float voltage is 4.10 V instead of the cell's
-  4.40 V design maximum (about 75 % instead of 100 %; every ~0.1 V less at full charge roughly doubles the
-  cycle life). The PMIC itself stops there and powers the phone from USB, whatever runs or crashes above it.
+- Charge limit: the phone stays plugged in, so the charger's float voltage is 3.85 V, a storage level (about
+  half charged), instead of the cell's 4.40 V design maximum: a lithium cell ages fastest held full. The PMIC
+  itself holds it there and powers the phone from USB, whatever runs or crashes above it. It can't bring down a
+  battery charged higher (by another OS): the initramfs runs the phone from it until it's down to this.
 """
 import os
 import re
@@ -47,7 +48,7 @@ dts = sub_once(r'^\tcompatible = .*;$', '\tcompatible = "xiaomi,pyxis", "qcom,sd
 dts = sub_once(r'^\tqcom,msm-id = .*;$', '\tqcom,msm-id = <0x168 0x00 0x189 0x00>;', dts)
 dts = sub_once(r'^\tqcom,board-id = .*;$', '\tqcom,board-id = <0x00 0x00>;', dts)
 dts = sub_once(r'^(\t\tcompatible = "simple-battery";)$',
-               r'\1\n\t\tconstant-charge-voltage-max-microvolt = <4100000>;', dts)
+               r'\1\n\t\tconstant-charge-voltage-max-microvolt = <3850000>;', dts)
 dts = sub_once(r'^(\t+)dr_mode = "peripheral";\n\1extcon = <0x[0-9a-f]+>;$',
                r'\1dr_mode = "otg";\n\1usb-role-switch;\n\1role-switch-default-mode = "peripheral";', dts)
 
