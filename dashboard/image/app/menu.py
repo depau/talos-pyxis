@@ -178,6 +178,7 @@ class Kube:
 
     def cordon(self, on):
         self("PATCH", f"/api/v1/nodes/{NODE}", {"spec": {"unschedulable": on}}, "application/strategic-merge-patch+json")
+        NODE_CACHE["at"] = 0.0  # the next state shows it
 
     def movable(self):
         """The pods a drain moves: not DaemonSets', not static, not finished."""
