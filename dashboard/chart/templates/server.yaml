@@ -1,5 +1,5 @@
 # The pages: the clusters' dashboards and the TRMNL client. This cluster's dashboard reads through the service
-# account (read-only).
+# account (read-only). One on each screen's node, like the compositor and the kiosk: a drain leaves it serving.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -29,7 +29,7 @@ subjects:
   - { kind: ServiceAccount, name: {{ .Release.Name }}-server, namespace: {{ .Release.Namespace }} }
 ---
 apiVersion: apps/v1
-kind: Deployment
+kind: DaemonSet
 metadata:
   name: {{ .Release.Name }}-server
   labels: {{- include "dashboard.labels" . | nindent 4 }}
@@ -43,7 +43,7 @@ spec:
         app.kubernetes.io/component: server
     spec:
       serviceAccountName: {{ .Release.Name }}-server
-      {{- include "dashboard.placement" .Values.server | nindent 6 }}
+      {{- include "dashboard.placement" .Values | nindent 6 }}
       containers:
         - name: server
           image: {{ include "dashboard.image" . }}
@@ -84,4 +84,5 @@ metadata:
 spec:
   selector: {{- include "dashboard.labels" . | nindent 4 }}
     app.kubernetes.io/component: server
+  internalTrafficPolicy: Local  # each kiosk its own node's server
   ports: [{ name: http, port: 80, targetPort: http }]

@@ -428,7 +428,7 @@ function main() {
     + `<div class="gap28">${label("USB-C port", source ? "Back to Sink: one tap" : "Hold to confirm")}</div><div class="ports">${data}${power}</div>`
     + `<div class="gap28">${label("Power", powerNote)}</div><div class="grid2">`
     + action({ tone: "danger", icon: I.reboot, title: "Reboot", hint: a.reboot ? "Back in 2 min, then uncordon" : "No Talos API access", act: "confirm", arg: "reboot", off: !a.reboot })
-    + action({ tone: "danger", icon: I.power, title: "Power off", hint: a.poweroff ? "Dark screen: safe to unplug" : "No Talos API access", act: "confirm", arg: "poweroff", off: !a.poweroff })
+    + action({ tone: "danger", icon: I.power, title: "Power off", hint: a.poweroff ? "Dark screen: unplug the charger" : "No Talos API access", act: "confirm", arg: "poweroff", off: !a.poweroff })
     + `</div><p class="hint">Closes by itself after 30 s untouched · or press the power button again</p>`;
 }
 
@@ -452,8 +452,8 @@ function confirm() {
       break;
     case "poweroff":
       c = { icon: I.power, tone: "w", kick: "Power off", title: `Power off ${name}?`, note: "About 1 min",
-            lead: "The screen goes dark and the phone is safe to unplug from power and Ethernet. To start it again, hold the power button.",
-            steps: [["Cordon and drain", moving], ["Power off", "Talos shuts down, about 10 s"], ["The screen goes dark", "Safe to unplug"]],
+            lead: "When the screen goes dark, unplug the charger: with one connected the phone starts again by itself. To start it again, hold the power button or plug the charger in.",
+            steps: [["Cordon and drain", moving], ["Power off", "Talos shuts down, about 10 s"], ["The screen goes dark", "Unplug the charger now, or it starts again"]],
             hold: ["danger", "Hold to power off"], foot: "Nothing starts until the bar is full. Let go early to stop." };
       break;
     case "reboot":
@@ -492,7 +492,7 @@ const KIND = {
   drain: { icon: I.eject, tone: "", name: "Drain node",
            steps: [["Stays cordoned", "Uncordon from this menu to take pods again"]] },
   poweroff: { icon: I.power, tone: "w", name: "Power off",
-              steps: [["Power off", "Starts by itself when the last pod has moved"], ["The screen goes dark", "Safe to unplug"]] },
+              steps: [["Power off", "Starts by itself when the last pod has moved"], ["The screen goes dark", "Unplug the charger now, or it starts again"]] },
   reboot: { icon: I.reboot, tone: "w", name: "Reboot",
             steps: [["Reboot", "Starts by itself when the last pod has moved"], ["Back in about 2 min", "It uncordons itself"]] },
 };
@@ -529,13 +529,13 @@ function goingDown() {
   const moved = `${plural(o.pods_total, "pod")} moved${m.drained != null ? ` in ${m.drained} s` : ""}`;
   return header(false)
     + `<div class="big fa">${I.done}</div>`
-    + `<h1 style="margin-top:26px">${reboot ? "Rebooting, back in about 2 min" : "Safe to unplug when the screen goes dark"}</h1>`
+    + `<h1 style="margin-top:26px">${reboot ? "Rebooting, back in about 2 min" : "Unplug the charger when the screen goes dark"}</h1>`
     + `<p class="lead">${esc(name)} is ${reboot ? "restarting. This menu comes back with it." : "shutting down. About 10 seconds."}</p>`
     + `<div style="margin-top:30px;padding-top:12px;border-top:1px solid var(--rule)">`
     + step("done", 1, "Cordoned and drained", moved)
     + (reboot ? step("doing", 2, "Rebooting", "Talos is restarting") + step("todo", 3, "Back in about 2 min", "Then uncordon from this menu")
               : step("doing", 2, "Powering off", "Talos is shutting down") + step("todo", 3, "The screen goes dark", "Then unplug power and Ethernet"))
-    + `</div><p class="foot">It is too late to cancel.${reboot ? "" : " To start it again, hold the power button."}<br>When it is back, uncordon from this menu.</p>`;
+    + `</div><p class="foot">It is too late to cancel.${reboot ? "" : " With a charger connected it starts again by itself. To start it later, hold the power button or plug the charger in."}<br>When it is back, uncordon from this menu.</p>`;
 }
 
 loop();

@@ -165,7 +165,7 @@ Also an icon font, "Pyxis Icons" (`dashboard/image/icons`: workspace icons for t
 a Kubernetes wallpaper for empty workspaces.
 
 `dashboard/chart` deploys it: the compositor and the kiosk on the screen's node (DaemonSets: `nodeSelector`,
-required), and the server on any arm64 node (`server.nodeSelector`), which serves every screen. The power menu
+required), and the server with them, so a drain leaves the pages up. The power menu
 is optional (`menu.enabled`); its reboot and power off need Talos API access for the release's namespace
 (`menu.talos`, and a `KubeTalosAPIAccessConfig` on the control plane allowing `os:operator`).
 GitHub Actions publishes it with each image, pinned to it, as `oci://ghcr.io/depau/talos-pyxis/charts/dashboard`.
