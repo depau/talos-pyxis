@@ -6,8 +6,12 @@
 FROM alpine:3.23 AS assets
 RUN apk add --no-cache python3 py3-fonttools rsvg-convert
 COPY icons /src/icons
-COPY wallpaper.svg /src/
-RUN python3 /src/icons/font.py /PyxisIcons.ttf && rsvg-convert -w 2340 -h 1080 /src/wallpaper.svg -o /wallpaper.png
+COPY wallpaper.svg wallpaper.py /src/
+# the wallpaper for each bar position: landscape with the sidebar, portrait with the bar on top
+RUN python3 /src/icons/font.py /PyxisIcons.ttf && \
+	rsvg-convert -w 2340 -h 1080 /src/wallpaper.svg -o /wallpaper-left.png && \
+	python3 /src/wallpaper.py /src/wallpaper.svg /src/wallpaper-top.svg && \
+	rsvg-convert -w 1080 -h 2340 /src/wallpaper-top.svg -o /wallpaper-top.png
 
 FROM alpine:3.23
 RUN apk add --no-cache \
@@ -17,7 +21,7 @@ RUN apk add --no-cache \
 	libssc \
 	python3 py3-gobject3 gtk+3.0 webkit2gtk-4.1 dbus tzdata
 COPY --from=assets /PyxisIcons.ttf /usr/share/fonts/pyxis/
-COPY --from=assets /wallpaper.png /usr/share/pyxis-dashboard/
+COPY --from=assets /wallpaper-left.png /wallpaper-top.png /usr/share/pyxis-dashboard/
 COPY icons/*.svg /usr/share/pyxis-dashboard/icons/
 COPY app /usr/share/pyxis-dashboard/app
 RUN fc-cache -f /usr/share/fonts/pyxis
