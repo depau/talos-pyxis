@@ -4,8 +4,9 @@
     kiosk.py <app_id> <title>=<url>...
 
 Windows share the Wayland app_id and differ by title, which sway `assign` rules match to put each on its
-workspace. Failed loads and crashed web processes reload.
+workspace. Failed loads (showing the error meanwhile) and crashed web processes reload.
 """
+import html
 import sys
 
 import gi
@@ -23,6 +24,11 @@ css = Gtk.CssProvider()
 css.load_from_data(b"window { background: #000; }")
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
+# a failed load's page: the error centred, clear of the screen's rounded corners
+ERROR = ('<html><body style="margin:0;height:100vh;display:grid;place-items:center;background:#000">'
+         '<p style="max-width:80%;text-align:center;font:14px \'DejaVu Sans Mono\',monospace;color:#ff3b30">{}</p>'
+         '</body></html>')
+
 
 def window(title, url):
     view = WebKit2.WebView()
@@ -33,7 +39,14 @@ def window(title, url):
         GLib.timeout_add_seconds(5, lambda: view.load_uri(url))  # returns None: runs once
         return True
 
-    view.connect("load-failed", reload_later)
+    def failed(_view, _event, uri, error):
+        if error.matches(WebKit2.NetworkError.quark(), WebKit2.NetworkError.CANCELLED):
+            return False  # a newer load replaced it
+        # say so rather than stay black: the slideshow closes windows that stay black, the kiosk with them
+        view.load_alternate_html(ERROR.format(html.escape(f"{title}: {error.message} · retrying")), uri, None)
+        return reload_later()
+
+    view.connect("load-failed", failed)
     view.connect("web-process-terminated", reload_later)
     view.load_uri(url)
     win = Gtk.Window(title=title)
