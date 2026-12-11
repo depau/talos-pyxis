@@ -73,18 +73,29 @@ umount /sys/kernel/config 2>/dev/null
 # there, full and ageing. Once it's 30 mV above the limit (idle, input on), run the phone from the battery while
 # plugged in (USB input suspended) until, under that load, it's 100 mV below the limit; the charger then tops it
 # up to the limit and holds it, and the load's sag (~90 mV) can't start it again. Never below 20 %.
-# The PMIC keeps the suspension across a reboot: start with the input on.
+# Stateless: the input's state is read every time (the power menu suspends it too). Hands off while the phone
+# powers the port itself (VBUS on) or without a charger. A charger shows as USB input voltage, measured by the
+# PMIC's ADC: the charger's "online" goes 0 while its input is suspended. The PMIC keeps the suspension across a
+# reboot: start with the input on.
 ( export PATH=/pxt; B=/pxs/class/power_supply
-  while [ ! -e $B/pm660-charger/status ] || [ ! -e $B/qcom-battery/voltage_now ]; do sleep 5; done
-  echo 1 > $B/pm660-charger/status; on=1
+  usbin() {  # the usbin_v channel of the PMIC's ADC
+	r=$(grep -l rradc /pxs/bus/iio/devices/*/name 2>/dev2/null | head -1) &&
+		grep -l '^usbin_v$' "${r%/name}"/in_*_label 2>/dev2/null | head -1 | sed 's/_label$//'
+  }
+  while [ ! -e $B/pm660-charger/status ] || [ ! -e $B/qcom-battery/voltage_now ] || [ -z "$(usbin)" ]; do sleep 5; done
+  U=$(usbin)
+  echo 1 > $B/pm660-charger/status
   while sleep 30; do
+	[ "$(cat /pxs/bus/platform/drivers/reg-userspace-consumer/*/state 2>/dev2/null)" = enabled ] && continue
+	mv=$(awk -v r="$(cat ${U}_raw)" -v s="$(cat ${U}_scale)" 'BEGIN { printf "%d", r * s / 1000 }')
+	[ "$mv" -gt 4000 ] || continue
 	read -r max < $B/qcom-battery/constant_charge_voltage_max && read -r v < $B/qcom-battery/voltage_now &&
-		read -r pct < $B/qcom-battery/capacity || continue
-	if [ $on = 1 ] && [ "$v" -gt $((max + 30000)) ] && [ "$pct" -gt 20 ]; then
-		echo 0 > $B/pm660-charger/status && on=0
+		read -r pct < $B/qcom-battery/capacity && read -r st < $B/pm660-charger/status || continue
+	if [ "$st" != Discharging ] && [ "$v" -gt $((max + 30000)) ] && [ "$pct" -gt 20 ]; then
+		echo 0 > $B/pm660-charger/status
 		echo "TALOS-WRAP: battery at $v uV ($pct %), above the $max uV limit: running from it" > /dev2/kmsg
-	elif [ $on = 0 ] && { [ "$v" -le $((max - 100000)) ] || [ "$pct" -le 20 ]; }; then
-		echo 1 > $B/pm660-charger/status && on=1
+	elif [ "$st" = Discharging ] && { [ "$v" -le $((max - 100000)) ] || [ "$pct" -le 20 ]; }; then
+		echo 1 > $B/pm660-charger/status
 		echo "TALOS-WRAP: battery at $v uV ($pct %): back on USB" > /dev2/kmsg
 	fi
   done ) &
