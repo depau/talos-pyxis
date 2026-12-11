@@ -21,7 +21,9 @@ kind: Pod
 metadata: { name: $pod, namespace: $ns }
 spec:
   nodeSelector: { kubernetes.io/hostname: $node }  # only ever the phone: these partition names exist elsewhere too
-  tolerations: [{ key: depau.eu/dedicated, value: $node, effect: NoSchedule }]
+  tolerations:  # its dedicated taint, and a cordon: a drained node is the usual one to flash
+    - { key: depau.eu/dedicated, value: $node, effect: NoSchedule }
+    - { key: node.kubernetes.io/unschedulable, effect: NoSchedule }
   restartPolicy: Never
   terminationGracePeriodSeconds: 0  # sleep as PID 1 ignores SIGTERM
   containers:
