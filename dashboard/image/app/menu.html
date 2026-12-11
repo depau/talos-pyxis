@@ -260,14 +260,23 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("contextmenu", e => e.preventDefault());
 
-document.addEventListener("pointerdown", e => {
+// Holds: touch events (the screen) and mouse events, not pointer events: WebKitGTK doesn't deliver a held touch
+// as pointer events. preventDefault on a hold's touchstart: no emulated mouse events, no long-press selection.
+function startHold(t, id) {
+  touched = Date.now();
+  if (!t || hold || busy) return false;
+  hold = { el: t, id, t0: performance.now(), kind: t.dataset.hold };
+  hold.raf = requestAnimationFrame(fill);
+  return true;
+}
+document.addEventListener("touchstart", e => {
   touched = Date.now();
   const t = e.target.closest("[data-hold]");
-  if (!t || hold || busy) return;
-  e.preventDefault();
-  t.setPointerCapture(e.pointerId);
-  hold = { el: t, id: e.pointerId, t0: performance.now(), kind: t.dataset.hold };
-  hold.raf = requestAnimationFrame(fill);
+  if (t && startHold(t, e.changedTouches[0].identifier)) e.preventDefault();
+}, { capture: true, passive: false });
+document.addEventListener("mousedown", e => {
+  touched = Date.now();
+  if (e.button === 0 && startHold(e.target.closest("[data-hold]"), "mouse")) e.preventDefault();
 }, true);
 
 function fill() {
@@ -288,14 +297,21 @@ function dropHold() {
   if (dirty) render();
 }
 
-function release(e) { touched = Date.now(); if (hold && e.pointerId === hold.id) dropHold(); }
-document.addEventListener("pointerup", release, true);
-document.addEventListener("pointercancel", release, true);
-document.addEventListener("pointermove", e => {
-  if (!hold || e.pointerId !== hold.id) return;
+function ours(e) { return [...e.changedTouches].find(c => c.identifier === hold.id); }
+function release(e) {
+  touched = Date.now();
+  if (hold && (e.type.startsWith("mouse") ? hold.id === "mouse" : hold.id !== "mouse" && ours(e))) dropHold();
+}
+function slide(e) {  // slid off the button: let go
+  if (!hold) return;
+  const p = e.type.startsWith("mouse") ? (hold.id === "mouse" ? e : null) : ours(e);
+  if (!p) return;
   const r = hold.el.getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dropHold();  // slid off: let go
-}, true);
+  if (p.clientX < r.left || p.clientX > r.right || p.clientY < r.top || p.clientY > r.bottom) dropHold();
+}
+for (const type of ["touchend", "touchcancel", "mouseup"]) document.addEventListener(type, release, true);
+document.addEventListener("touchmove", slide, { capture: true, passive: true });
+document.addEventListener("mousemove", slide, true);
 
 // idle close, flash expiry, the start window of reboot and power off
 setInterval(() => {
@@ -483,7 +499,7 @@ const KIND = {
 
 function progress() {
   const o = S.operation, k = KIND[o.kind], m = ops[o.started], name = S.node.name;
-  const total = o.pods_total, left = o.pods_left;
+  const total = o.pods_total ?? "–", left = o.pods_left ?? "–";
   const nss = Object.keys(m.tot).filter(ns => m.tot[ns] > 0).sort();
   const nsRows = nss.map(ns => {
     const t = m.tot[ns], l = (o.by_namespace || {})[ns] || 0;

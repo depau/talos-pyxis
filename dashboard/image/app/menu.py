@@ -219,8 +219,11 @@ def start(kind):
             raise Conflict(f"a {OP['op']['kind']} is running")
         if kind in ("reboot", "poweroff") and not TALOSCONFIG:
             raise Conflict("no Talos API access for this node")
-        op = OP["op"] = {"kind": kind, "step": "draining", "pods_total": None, "pods_left": None,
-                         "by_namespace": {}, "started": int(time.time()), "error": None, "cancel": False}
+        # the counts from the last look at the node, until the operation's own: the page shows them at once
+        pods = (NODE_CACHE["state"] or {}).get("pods") or {}
+        op = OP["op"] = {"kind": kind, "step": "draining", "pods_total": pods.get("movable"),
+                         "pods_left": pods.get("movable"), "by_namespace": dict(pods.get("by_namespace", {})),
+                         "started": int(time.time()), "error": None, "cancel": False}
     threading.Thread(target=run, args=(op,), daemon=True).start()
 
 
@@ -241,7 +244,7 @@ def run(op):
                     raise
                 break  # Talos is stopping this node: its pods, the API's reachability with them
             op.update(pods_left=len(pods), by_namespace=by_namespace(pods))
-            if op["pods_total"] is None:
+            if op["pods_total"] is None or op["pods_total"] < len(pods):
                 op["pods_total"] = len(pods)
             if not pods:
                 break
