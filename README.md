@@ -14,6 +14,7 @@ Ethernet work, so the phone can be a small Kubernetes node with a screen.
 | Ambient light sensor | Through the aDSP sensor core: `hexagonrpcd` at boot, libssc (`ssccli`) from pods |
 | Network | USB Ethernet dongle in USB host mode, charging through the dongle's power passthrough |
 | Debug | USB console + RNDIS network over the PC cable (device mode) |
+| gVisor | `runsc` handler (systrap), from the Talos extension, in the rootfs |
 | Wi-Fi | No: ath10k hard-powers-off the phone on this kernel, so it is blacklisted |
 | Audio, camera, modem | Untested |
 
@@ -68,9 +69,15 @@ Two patches to `machined` (`talos/patches`), both upstream bugs:
 The kubelet's `protectKernelDefaults` wants `kernel.panic_on_oops=1` and `kernel.panic=10`, which Talos' kernel
 has built in; `cluster/pyxis.patch.yaml` sets them as sysctls.
 
+System extensions can't be added at install time here, so the rootfs carries one baked in: gVisor, from the
+`siderolabs/gvisor` extension that `ghcr.io/siderolabs/extensions:<Talos version>` lists. Pods select it with a
+`RuntimeClass` whose handler is `runsc`. Only the default (systrap) platform: the phone has no `/dev/kvm`, so
+there is no `runsc-kvm` handler. Its binaries are stripped to fit `rawdump` (about 6 MiB is left; the build
+fails when the rootfs outgrows it).
+
 ## Build
 
-Needs clang/lld (LLVM 23), make, flex, bison, perl, Go (any; `GOTOOLCHAIN` fetches the pinned one), docker with
+Needs clang/lld/llvm-strip (LLVM 23), make, flex, bison, perl, Go (any; `GOTOOLCHAIN` fetches the pinned one), docker with
 arm64 emulation (binfmt), dtc, python3, zstd, cpio, squashfs-tools, curl and git.
 The kernel build uses ccache when it is installed (keep `BUILD_DIR` at the same path: with debug info ccache
 hashes the build directory, so a fresh full build takes ~3 minutes instead of ~15); `LLVM=-23` selects versioned LLVM binaries (`clang-23`, ...).

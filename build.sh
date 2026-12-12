@@ -19,6 +19,14 @@ log() { echo "== $*" >&2; }
 # the alpine tag is pulled for arm64 too (sensor userland, busybox): name the platform of host-side steps
 case $(uname -m) in x86_64) HOST_PLATFORM=linux/amd64 ;; aarch64) HOST_PLATFORM=linux/arm64 ;; *) HOST_PLATFORM=linux/$(uname -m) ;; esac
 
+# the files of an arm64 image, as a tar stream
+image_files() {
+	local c
+	c=$(docker create --platform linux/arm64 "$1" /none)
+	docker export "$c"
+	docker rm "$c" >/dev/null
+}
+
 fetch() {
 	[ -d "$K" ] || { log "kernel $KERNEL_TAG"; curl -fsSL "$KERNEL_URL" | tar xz -C "$B"; }
 	[ -d "$B/talos" ] || { log "talos $TALOS_VERSION"; git clone -q --depth 1 -b "$TALOS_VERSION" https://github.com/siderolabs/talos "$B/talos"; }
@@ -34,6 +42,15 @@ fetch() {
 	if [ ! -d "$B/fwpkg" ]; then
 		log "device firmware"
 		mkdir -p "$B/fwpkg" && curl -fsSL "$FIRMWARE_PKG_URL" | tar xz -C "$B/fwpkg" 2>/dev/null
+	fi
+	if [ ! -d "$B/gvisor" ]; then
+		# the gVisor extension of this Talos release, as Image Factory would pick it
+		local ref
+		ref=$(image_files "ghcr.io/siderolabs/extensions:$TALOS_VERSION" | tar xO image-digests | awk '/\/gvisor:/ && !r {print; r=1}')
+		log "gvisor extension $ref"
+		mkdir -p "$B/gvisor.tmp"
+		image_files "$(echo "$ref" | sed -E 's/:[^:/@]+@/@/')" | tar x -C "$B/gvisor.tmp" rootfs
+		mv "$B/gvisor.tmp" "$B/gvisor"
 	fi
 	if [ ! -d "$B/linux-firmware" ]; then
 		log "linux-firmware $LINUX_FIRMWARE_TAG"
@@ -102,19 +119,32 @@ dtb() {
 }
 
 # Light-sensor userland: the ADSP sensor domain reads its registry through hexagonrpcd (started by the
-# initramfs), from an Alpine root shipped in the Talos rootfs.
+# initramfs), from an Alpine root shipped in the Talos rootfs. ssccli runs in the dashboard's own image.
 sensors() {
 	log "sensor userland (alpine $ALPINE)"
 	docker run --rm --platform linux/arm64 -v "$B:/b" "alpine:$ALPINE" sh -euc "
-		apk add -q hexagonrpcd libssc >/dev/null
+		apk add -q hexagonrpcd >/dev/null
 		mkdir -p /usr/share/qcom/sdm670/Xiaomi
 		cp -a /b/fwpkg/usr/share/qcom/sdm670/Xiaomi/pyxis /usr/share/qcom/sdm670/Xiaomi/
 		rm -rf /usr/share/qcom/sdm670/Xiaomi/pyxis/dsp/cdsp /var/cache/apk/*
 		tar cf /b/sensors.tar --exclude=./b --exclude=./proc --exclude=./sys --exclude=./dev -C / ."
 }
 
+# gVisor (runsc), as the siderolabs/gvisor extension installs it: Talos merges /etc/cri/conf.d/*.part into
+# containerd's config. Binaries stripped to fit rawdump; no runsc-kvm handler, the phone has no /dev/kvm.
+gvisor() {
+	log "gvisor"
+	local G=$B/gvisor/rootfs f
+	rm -rf "$B/gvisor-root" && mkdir -p "$B/gvisor-root/usr/local/bin" "$B/gvisor-root/etc/cri/conf.d"
+	for f in runsc containerd-shim-runsc-v1; do
+		"llvm-strip${LLVM:+${LLVM#1}}" -o "$B/gvisor-root/usr/local/bin/$f" "$G/usr/local/bin/$f"
+	done
+	cp "$G/etc/cri/conf.d/10-gvisor.part" "$G/etc/cri/conf.d/runsc.toml" "$B/gvisor-root/etc/cri/conf.d/"
+}
+
 rootfs() {
 	sensors
+	gvisor
 	log "rootfs"
 	rm -rf "$B/fw" && mkdir -p "$B/fw/qcom/sdm710/pyxis"
 	local f
@@ -130,7 +160,8 @@ rootfs() {
 		rm -rf /r/usr/lib/modules/* && cp -a /b/mods/lib/modules/$KR /r/usr/lib/modules/
 		cp -a /b/fw/. /r/usr/lib/firmware/
 		S=/r/usr/libexec/pyxis/sensors && mkdir -p \$S && tar xf /b/sensors.tar -C \$S && mkdir -p \$S/dev \$S/proc \$S/sys
-		chown -R 0:0 /r/usr/lib/modules /r/usr/lib/firmware /r/usr/libexec/pyxis
+		cp -a /b/gvisor-root/. /r/
+		chown -R 0:0 /r/usr/lib/modules /r/usr/lib/firmware /r/usr/libexec/pyxis /r/usr/local/bin /r/etc/cri/conf.d
 		rm -f /b/rootfs.sqsh
 		mksquashfs /r /b/rootfs.sqsh -comp xz -b 128K -noappend -no-progress -no-xattrs -quiet"
 	[ "$(stat -c %s "$B/rootfs.sqsh")" -le $RAWDUMP_SIZE ] || { echo "rootfs larger than rawdump" >&2; exit 1; }
