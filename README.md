@@ -15,6 +15,7 @@ Ethernet work, so the phone can be a small Kubernetes node with a screen.
 | Network | USB Ethernet dongle in USB host mode, charging through the dongle's power passthrough |
 | Debug | USB console + RNDIS network over the PC cable (device mode) |
 | gVisor | `runsc` handler (systrap), from the Talos extension, in the rootfs |
+| btrfs | The kernel's module, plus `mkfs.btrfs` and `btrfs` from the Talos extension, for btrfs user volumes |
 | Wi-Fi | No: ath10k hard-powers-off the phone on this kernel, so it is blacklisted |
 | Audio, camera, modem | Untested |
 
@@ -69,11 +70,14 @@ Two patches to `machined` (`talos/patches`), both upstream bugs:
 The kubelet's `protectKernelDefaults` wants `kernel.panic_on_oops=1` and `kernel.panic=10`, which Talos' kernel
 has built in; `cluster/pyxis.patch.yaml` sets them as sysctls.
 
-System extensions can't be added at install time here, so the rootfs carries one baked in: gVisor, from the
-`siderolabs/gvisor` extension that `ghcr.io/siderolabs/extensions:<Talos version>` lists. Pods select it with a
-`RuntimeClass` whose handler is `runsc`. Only the default (systrap) platform: the phone has no `/dev/kvm`, so
-there is no `runsc-kvm` handler. Its binaries are stripped to fit `rawdump` (about 6 MiB is left; the build
-fails when the rootfs outgrows it).
+System extensions can't be added at install time here, so the rootfs carries two baked in, from the extensions
+that `ghcr.io/siderolabs/extensions:<Talos version>` lists:
+- gVisor (`siderolabs/gvisor`). Pods select it with a `RuntimeClass` whose handler is `runsc`. Only the default
+  (systrap) platform: the phone has no `/dev/kvm`, so there is no `runsc-kvm` handler.
+- btrfs-progs (`siderolabs/btrfs`): only `mkfs.btrfs` and `btrfs`, which Talos runs to format and grow btrfs
+  volumes. The module is this kernel's own; load it with `machine.kernel.modules: [{name: btrfs}]`.
+
+Their binaries are stripped to fit `rawdump` (about 5 MiB is left; the build fails when the rootfs outgrows it).
 
 ## Build
 

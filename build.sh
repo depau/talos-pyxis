@@ -27,6 +27,17 @@ image_files() {
 	docker rm "$c" >/dev/null
 }
 
+# $B/<name>/rootfs: the files of the siderolabs/<name> extension of this Talos release, as Image Factory would pick it
+extension() {
+	[ -d "$B/$1" ] && return
+	local ref
+	ref=$(image_files "ghcr.io/siderolabs/extensions:$TALOS_VERSION" | tar xO image-digests | awk -v n="/$1:" 'index($0, n) && !r {print; r=1}')
+	log "$1 extension $ref"
+	rm -rf "$B/$1.tmp" && mkdir -p "$B/$1.tmp"
+	image_files "$(echo "$ref" | sed -E 's/:[^:/@]+@/@/')" | tar x -C "$B/$1.tmp" rootfs
+	mv "$B/$1.tmp" "$B/$1"
+}
+
 fetch() {
 	[ -d "$K" ] || { log "kernel $KERNEL_TAG"; curl -fsSL "$KERNEL_URL" | tar xz -C "$B"; }
 	[ -d "$B/talos" ] || { log "talos $TALOS_VERSION"; git clone -q --depth 1 -b "$TALOS_VERSION" https://github.com/siderolabs/talos "$B/talos"; }
@@ -43,15 +54,8 @@ fetch() {
 		log "device firmware"
 		mkdir -p "$B/fwpkg" && curl -fsSL "$FIRMWARE_PKG_URL" | tar xz -C "$B/fwpkg" 2>/dev/null
 	fi
-	if [ ! -d "$B/gvisor" ]; then
-		# the gVisor extension of this Talos release, as Image Factory would pick it
-		local ref
-		ref=$(image_files "ghcr.io/siderolabs/extensions:$TALOS_VERSION" | tar xO image-digests | awk '/\/gvisor:/ && !r {print; r=1}')
-		log "gvisor extension $ref"
-		mkdir -p "$B/gvisor.tmp"
-		image_files "$(echo "$ref" | sed -E 's/:[^:/@]+@/@/')" | tar x -C "$B/gvisor.tmp" rootfs
-		mv "$B/gvisor.tmp" "$B/gvisor"
-	fi
+	extension gvisor
+	extension btrfs
 	if [ ! -d "$B/linux-firmware" ]; then
 		log "linux-firmware $LINUX_FIRMWARE_TAG"
 		local f
@@ -142,9 +146,21 @@ gvisor() {
 	cp "$G/etc/cri/conf.d/10-gvisor.part" "$G/etc/cri/conf.d/runsc.toml" "$B/gvisor-root/etc/cri/conf.d/"
 }
 
+# btrfs-progs from the siderolabs/btrfs extension, for Talos to format and grow btrfs volumes (local-fast). Only
+# mkfs.btrfs and btrfs: the module is this kernel's own (CONFIG_BTRFS_FS=m), not the extension's.
+btrfs() {
+	log "btrfs"
+	local f
+	rm -rf "$B/btrfs-root" && mkdir -p "$B/btrfs-root/usr/local/bin"
+	for f in btrfs mkfs.btrfs; do
+		"llvm-strip${LLVM:+${LLVM#1}}" -o "$B/btrfs-root/usr/local/bin/$f" "$B/btrfs/rootfs/usr/local/bin/$f"
+	done
+}
+
 rootfs() {
 	sensors
 	gvisor
+	btrfs
 	log "rootfs"
 	rm -rf "$B/fw" && mkdir -p "$B/fw/qcom/sdm710/pyxis"
 	local f
@@ -161,6 +177,7 @@ rootfs() {
 		cp -a /b/fw/. /r/usr/lib/firmware/
 		S=/r/usr/libexec/pyxis/sensors && mkdir -p \$S && tar xf /b/sensors.tar -C \$S && mkdir -p \$S/dev \$S/proc \$S/sys
 		cp -a /b/gvisor-root/. /r/
+		cp -a /b/btrfs-root/. /r/
 		chown -R 0:0 /r/usr/lib/modules /r/usr/lib/firmware /r/usr/libexec/pyxis /r/usr/local/bin /r/etc/cri/conf.d
 		rm -f /b/rootfs.sqsh
 		mksquashfs /r /b/rootfs.sqsh -comp xz -b 128K -noappend -no-progress -no-xattrs -quiet"
