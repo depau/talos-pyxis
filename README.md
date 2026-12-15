@@ -60,12 +60,15 @@ the fbdev console framebuffer is shortened by both and placed between them.
 
 ## Talos
 
-Two patches to `machined` (`talos/patches`), both upstream bugs:
+Patches to `machined` (`talos/patches`); the first three are upstream bugs:
 
 - go-blockdevice fails the whole disk's probe when a partition is smaller than its minimum probe size; the stock
   GPT has an 8 KiB `switch` partition, so Talos never saw `sda`.
 - devsettle treats every `/sys/module` entry as a module directory; with `CONFIG_MODULE_DECOMPRESS` there is a
   plain file `compression`, and the ENOTDIR aborts disk settling.
+- With no GRUB or systemd-boot to kexec into, every reboot failed its shutdown sequence.
+- The phone has no SMBIOS, so Talos had no `SystemInformation`, which disk encryption with KMS or nodeID needs.
+  An empty table stands in; the UUID comes from META: `talosctl meta write 0xf <uuid>` once per phone.
 
 The kubelet's `protectKernelDefaults` wants `kernel.panic_on_oops=1` and `kernel.panic=10`, which Talos' kernel
 has built in; `cluster/pyxis.patch.yaml` sets them as sysctls.

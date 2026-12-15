@@ -1,0 +1,18 @@
+diff --git a/internal/app/machined/pkg/controllers/hardware/system.go b/internal/app/machined/pkg/controllers/hardware/system.go
+index 96915ea..c28bd64 100644
+--- a/internal/app/machined/pkg/controllers/hardware/system.go
++++ b/internal/app/machined/pkg/controllers/hardware/system.go
+@@ -104,7 +104,12 @@ func (ctrl *SystemInfoController) Run(ctx context.Context, r controller.Runtime,
+ 
+ 			s, err = pkgSMBIOS.GetSMBIOSInfo()
+ 			if err != nil {
+-				return err
++				// pyxis: the phone has no SMBIOS. An empty table still gives a SystemInformation resource,
++				// whose UUID comes from META's UUIDOverride (talosctl meta write 0xf <uuid>): disk encryption
++				// with KMS or nodeID needs it.
++				logger.Warn("SMBIOS not available, using an empty table", zap.Error(err))
++
++				s = &smbios.SMBIOS{}
+ 			}
+ 
+ 			ctrl.SMBIOS = s

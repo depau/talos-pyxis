@@ -100,8 +100,9 @@ kernel() {
 }
 
 # Talos' machined with fixes this device needs (talos/patches): an 8 KiB partition in the stock GPT made the
-# block probe fail for the whole disk, CONFIG_MODULE_DECOMPRESS adds a plain file under /sys/module, and with no
-# GRUB or systemd-boot to kexec into every reboot failed its shutdown sequence.
+# block probe fail for the whole disk, CONFIG_MODULE_DECOMPRESS adds a plain file under /sys/module, with no
+# GRUB or systemd-boot to kexec into every reboot failed its shutdown sequence, and with no SMBIOS there was no
+# SystemInformation (disk encryption needs its UUID).
 machined() {
 	log "machined"
 	if [ ! -f "$B/talos/.pyxis-patched" ]; then
