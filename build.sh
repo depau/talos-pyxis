@@ -53,6 +53,9 @@ fetch() {
 	if [ ! -d "$B/fwpkg" ]; then
 		log "device firmware"
 		mkdir -p "$B/fwpkg" && curl -fsSL "$FIRMWARE_PKG_URL" | tar xz -C "$B/fwpkg" 2>/dev/null
+		# 2026.12-r2 lost venus (pmaports 7ddd355e, "clean up APKBUILD"): the same file from the package's source
+		local venus=$B/fwpkg/usr/lib/firmware/qcom/sdm710/pyxis/venus.mbn.zst
+		[ -f "$venus" ] || curl -fsSL "$VENUS_URL" | zstd -q -19 -o "$venus"
 	fi
 	extension gvisor
 	extension btrfs
