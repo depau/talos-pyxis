@@ -53,7 +53,9 @@ plus `kernel/pyxis-talos.config`:
   the netfilter/IPVS/qdisc set of Talos' own kernel;
 - Cilium: tc BPF classifier/actions and ingress qdisc;
 - display: refgen regulator and panel driver built in (as modules they loaded too late for the DSI handover),
-  Terminus 16×32 console font.
+  Terminus 16×32 console font;
+- modules uncompressed: Talos loads `machine.kernel.modules` with `finit_module(2)` and no flags, which fails on
+  a compressed module (ENOEXEC); the rootfs and initramfs are compressed as a whole.
 
 `kernel/patches/0001-drm-fbdev-console-margins.patch` adds `drm.fbdev_margin_top`/`drm.fbdev_margin_bottom`:
 the fbdev console framebuffer is shortened by both and placed between them.
