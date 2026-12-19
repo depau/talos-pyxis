@@ -1,4 +1,5 @@
-# The pages as windows of one WebKit process, beside each compositor; sway puts each on its workspace by title.
+# The pages as native windows of one process (pyxis-kiosk, drawn in software: no GPU), beside each compositor;
+# sway puts each on its workspace by title.
 # When the compositor restarts, the kiosk loses its connection, exits, and comes back on the new socket. An
 # update replaces it before starting the new one (a DaemonSet's default), so the old and new windows never tile
 # side by side.
@@ -27,7 +28,7 @@ spec:
             - |
               until WAYLAND_DISPLAY=$(ls /run/dashboard | grep -m1 '^wayland-[0-9]*$'); do sleep 2; done
               export WAYLAND_DISPLAY
-              exec dbus-run-session python3 /usr/share/pyxis-dashboard/app/kiosk.py "$@"
+              exec pyxis-kiosk "$@"
             - kiosk
             - {{ .Release.Name }}
             {{- range fromJsonArray (include "dashboard.pages" .) }}
@@ -35,15 +36,9 @@ spec:
             {{- end }}
           env:
             - { name: XDG_RUNTIME_DIR, value: /run/dashboard }
-            - { name: GDK_BACKEND, value: wayland }
             - { name: TZ, value: {{ .Values.timezone | quote }} }
-            # WebKit's bubblewrap sandbox needs user namespaces the container doesn't give it
-            - { name: WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS, value: "1" }
-          securityContext: { privileged: true }  # the GPU (/dev/dri)
           resources: {{- toYaml .Values.kiosk.resources | nindent 12 }}
           volumeMounts:
             - { name: run, mountPath: /run/dashboard }
-            - { name: dri, mountPath: /dev/dri }
       volumes:
         - { name: run, hostPath: { path: {{ .Values.runtimeDir }}, type: DirectoryOrCreate } }
-        - { name: dri, hostPath: { path: /dev/dri } }

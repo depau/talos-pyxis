@@ -75,13 +75,10 @@ spec:
             - |
               until WAYLAND_DISPLAY=$(ls /run/dashboard | grep -m1 '^wayland-[0-9]*$'); do sleep 2; done
               export WAYLAND_DISPLAY
-              exec dbus-run-session python3 -u /usr/share/pyxis-dashboard/app/menu.py {{ $name }} {{ .Values.menu.port }}
+              exec python3 -u /usr/share/pyxis-dashboard/app/menu.py {{ $name }} {{ .Values.menu.port }}
           env:
             - { name: XDG_RUNTIME_DIR, value: /run/dashboard }
-            - { name: GDK_BACKEND, value: wayland }
             - { name: TZ, value: {{ .Values.timezone | quote }} }
-            # WebKit's bubblewrap sandbox needs user namespaces the container doesn't give it
-            - { name: WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS, value: "1" }
             - name: NODE_NAME
               valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
             - name: NODE_IP
@@ -93,17 +90,15 @@ spec:
             {{- if .Values.menu.talos }}
             - { name: TALOSCONFIG, value: /var/run/talos/config }
             {{- end }}
-          securityContext: { privileged: true }  # sysfs: the port's roles, VBUS, the charger; the GPU
+          securityContext: { privileged: true }  # sysfs: the port's roles, VBUS, the charger
           resources: {{- toYaml .Values.menu.resources | nindent 12 }}
           volumeMounts:
             - { name: run, mountPath: /run/dashboard }
-            - { name: dri, mountPath: /dev/dri }
             {{- if .Values.menu.talos }}
             - { name: talos, mountPath: /var/run/talos, readOnly: true }
             {{- end }}
       volumes:
         - { name: run, hostPath: { path: {{ .Values.runtimeDir }}, type: DirectoryOrCreate } }
-        - { name: dri, hostPath: { path: /dev/dri } }
         {{- if .Values.menu.talos }}
         - { name: talos, secret: { secretName: {{ $name }}-talos } }
         {{- end }}

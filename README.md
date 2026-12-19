@@ -154,7 +154,7 @@ local builds from a privileged pod; then `talosctl reboot`.
 
 ## Dashboard
 
-A wall dashboard on the screen: sway with a sidebar (clock, battery, a button per page), and web pages as
+A wall dashboard on the screen: sway with a sidebar (clock, battery, a button per page), and pages as
 full-screen windows, one workspace each, in a slideshow. The pages are Kubernetes cluster dashboards (nodes,
 resources, pods needing attention, warnings; several clusters, each with its own API server and token) and a
 TRMNL client, which polls a TRMNL server like a device does.
@@ -163,14 +163,17 @@ TRMNL client, which polls a TRMNL server like a device does.
 dashboard](dashboard/screenshot.png)
 
 `dashboard/image` is the image (built by GitHub Actions as `ghcr.io/depau/talos-pyxis/dashboard:<commit>`), with
-sway, waybar and a WebKit kiosk, plus the apps in `/usr/share/pyxis-dashboard/app`:
+sway, waybar and the kiosk, plus the apps in `/usr/share/pyxis-dashboard/app`:
 
+- `pyxis-kiosk <app_id> <title>=<url>...` (`dashboard/image/kiosk`, Rust and Slint, drawn in software): the
+  pages as native windows of one process, from the server's JSON; sway places them by title. The url's path
+  picks the page: `/trmnl`, `/menu` (the power menu, from `menu.py`'s API), anything else a cluster's dashboard.
 - `als.py`: eases the backlight to the ambient light sensor (host network for QRTR, privileged for sysfs).
-- `kiosk.py <app_id> <title>=<url>...`: web pages as windows of one process; sway places them by title.
 - `slideshow.py [seconds]`: shows the next workspace when none was switched to for a while (run from sway), and
-  closes windows that stayed black for a whole turn (a wedged web view; the kiosk restarts).
-- `dashboard.py`: the cluster dashboards (`/?cluster=<name>`) and the TRMNL client (`/trmnl`).
-- `menu.py`, `menu.html`: the power menu. The power button shows it over the pages: the node's state, drain and
+  closes windows that stayed black for a whole turn (a wedged page; the kiosk restarts).
+- `dashboard.py`: the pages' data (`/api/state?cluster=<name>`, `/api/trmnl`, `/trmnl/image`) and the same
+  pages for a browser (`/?cluster=<name>`, `/trmnl`).
+- `menu.py`: the power menu. The power button shows it over the pages: the node's state, drain and
   uncordon, reboot and power off (through the Talos API), and the USB-C port's data role (host for a USB
   Ethernet adapter, device for USB networking to a router or PC) and power role (the phone powers the adapter
   from its battery: only with no charger on the port, which it checks, and back to charging at a battery floor).
@@ -185,7 +188,7 @@ required), and the server with them, so a drain leaves the pages up. The power m
 is optional (`menu.enabled`); its reboot and power off need Talos API access for the release's namespace
 (`menu.talos`, and a `KubeTalosAPIAccessConfig` on the control plane allowing `os:operator`).
 GitHub Actions publishes it with each image, pinned to it, as `oci://ghcr.io/depau/talos-pyxis/charts/dashboard`.
-Its pods are privileged (display, input, backlight, GPU), so the namespace needs
+Its pods are privileged (display, input, backlight) or mount host paths, so the namespace needs
 `pod-security.kubernetes.io/enforce: privileged`. `values.yaml` describes the rest; for example:
 
 ```yaml

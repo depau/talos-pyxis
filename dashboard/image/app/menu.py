@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""The node's power menu: its page and window, and the actions it offers for this node.
+"""The node's power menu: its window, and the actions it offers for this node.
 
     menu.py <app_id> <port>
 
-Serves menu.html and its API on 127.0.0.1:<port>, and opens the page with kiosk.py as a window with <app_id>,
-which sway keeps in its scratchpad: POST /api/toggle (sway's binding for the power button) shows or hides it.
+Serves the menu's API on 127.0.0.1:<port>, and opens its window (pyxis-kiosk, which draws it from this API)
+with <app_id>, which sway keeps in its scratchpad: POST /api/toggle (sway's binding for the power button) shows or
+hides it.
 
     GET  /api/state         the node, its network, battery and USB-C port, and the running operation
     POST /api/close         hide the window
@@ -32,7 +33,6 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 SA = "/var/run/secrets/kubernetes.io/serviceaccount"
 NODE, NODE_IP, CLUSTER = os.environ["NODE_NAME"], os.environ.get("NODE_IP", ""), os.environ.get("CLUSTER", "")
 TALOSCONFIG = os.environ.get("TALOSCONFIG", "")
@@ -331,7 +331,7 @@ def show(on):
         sway(f"{w} move scratchpad")
 
 
-# --- the page and its API ------------------------------------------------------------------------------------
+# --- the API -------------------------------------------------------------------------------------------------
 
 def state():
     return {"shown": SHOWN["n"], "node": node_state(), "network": network(), "battery": battery(),
@@ -364,9 +364,7 @@ ACTIONS["/api/cancel"] = cancel
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/":
-            self.send(200, "text/html; charset=utf-8", open(os.path.join(HERE, "menu.html"), "rb").read())
-        elif self.path == "/api/state":
+        if self.path == "/api/state":
             self.send(200, "application/json", json.dumps(state()).encode())
         else:
             self.send(404, "text/plain", b"not found")
@@ -406,6 +404,6 @@ if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=watch_floor, daemon=True).start()
-    # the window: the page in a kiosk window, which sway moves to its scratchpad; the menu ends with it
-    kiosk = subprocess.run([sys.executable, os.path.join(HERE, "kiosk.py"), APP_ID, f"menu=http://127.0.0.1:{PORT}/"])
+    # the window, which sway moves to its scratchpad; the menu ends with it
+    kiosk = subprocess.run(["pyxis-kiosk", APP_ID, f"menu=http://127.0.0.1:{PORT}/menu"])
     sys.exit(kiosk.returncode)

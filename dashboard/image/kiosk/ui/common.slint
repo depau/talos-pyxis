@@ -1,0 +1,33 @@
+// OLED: true black ground, monochrome ink; amber and red appear only when something needs attention.
+export global Pal {
+    out property <color> ground: #000;
+    out property <color> ink: #e2e6e6;
+    out property <color> dim: #8b9496;
+    out property <color> unlit: #4a5153;
+    out property <color> line: #1f2324;
+    out property <color> caution: #ffb000;
+    out property <color> warning: #ff3b30;
+    out property <string> sans: "Inter";
+    out property <string> mono: "DejaVu Sans Mono";
+    out property <string> fa: "Font Awesome 7 Free";
+
+    // 0 ink, 1 amber, 2 red, 3 unlit
+    public pure function tone(t: int) -> color {
+        return t == 2 ? warning : t == 1 ? caution : t == 3 ? unlit : ink;
+    }
+}
+
+// a small uppercase label
+export component Lb inherits Text {
+    font-family: Pal.sans;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.76px;
+    color: Pal.dim;
+    vertical-alignment: center;
+}
+
+export component Rule inherits Rectangle {
+    height: 1px;
+    background: Pal.line;
+}

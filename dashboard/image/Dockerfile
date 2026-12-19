@@ -1,6 +1,14 @@
-# Everything the dashboard's pods run: compositor + bar, light-sensor daemon, web kiosk, cluster dashboards and a
-# TRMNL client (app/, in /usr/share/pyxis-dashboard), the icons and an icon font for the bar, and the wallpaper.
-# The compositor's configuration comes from the deployment (chart/).
+# Everything the dashboard's pods run: compositor + bar, light-sensor daemon, the kiosk (kiosk/, native windows for
+# the pages and the power menu), cluster dashboards and a TRMNL client (app/, in /usr/share/pyxis-dashboard), the
+# icons and an icon font for the bar, and the wallpaper. The compositor's configuration comes from the deployment
+# (chart/).
+
+# the kiosk, linked to musl dynamically: winit loads libwayland-client and libxkbcommon at run time
+FROM rust:1-alpine3.23 AS kiosk
+RUN apk add --no-cache musl-dev fontconfig-dev
+COPY kiosk /src
+WORKDIR /src
+RUN RUSTFLAGS="-C target-feature=-crt-static" cargo build --release --locked
 
 # icon font and wallpaper, from their sources
 FROM alpine:3.23 AS assets
@@ -19,8 +27,10 @@ RUN apk add --no-cache \
 	font-inter font-awesome-free font-awesome-brands font-noto-emoji font-dejavu \
 	mesa-dri-gallium mesa-egl mesa-gbm mesa-gles \
 	libssc \
-	python3 py3-gobject3 gtk+3.0 webkit2gtk-4.1 dbus tzdata
+	python3 dbus tzdata \
+	fontconfig libxkbcommon wayland-libs-client
 COPY --from=assets /PyxisIcons.ttf /usr/share/fonts/pyxis/
+COPY --from=kiosk /src/target/release/pyxis-kiosk /usr/local/bin/
 # the power menu's reboot and power off, through the Talos API
 COPY --from=ghcr.io/siderolabs/talosctl:v1.14.7 /talosctl /usr/local/bin/talosctl
 COPY --from=assets /wallpaper-left.png /wallpaper-top.png /usr/share/pyxis-dashboard/

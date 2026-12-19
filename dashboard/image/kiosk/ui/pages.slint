@@ -1,0 +1,699 @@
+import { Pal, Lb, Rule } from "common.slint";
+
+export struct Res {
+    frac: float,
+    abs: string,
+    tone: int,
+}
+
+export struct NodeRow {
+    name: string,
+    down: bool,
+    cpu: string,
+    cpu-tone: int,
+    memory: string,
+    memory-tone: int,
+    disk: string,
+    disk-tone: int,
+    pods: string,
+    kubelet: string,
+    since: string,
+}
+
+// a pod needing attention (t: ready, what: name, sub: namespace, why: reason) or a warning (t: time, why: reason,
+// what: object, sub: message)
+export struct Row {
+    t: string,
+    what: string,
+    sub: string,
+    why: string,
+    tone: int,
+}
+
+// one cluster's state, set by the poller (one instance per window)
+export global Cluster {
+    in property <string> name;
+    in property <image> logo;
+    in property <string> os: "–";
+    in property <string> kubernetes: "–";
+    in property <string> ready: "–";
+    in property <bool> all-ready: true;
+    in property <string> error;
+    in property <Res> cpu;
+    in property <Res> memory;
+    in property <Res> disk;
+    in property <[float]> cpu-ticks;
+    in property <[float]> memory-ticks;
+    in property <[float]> disk-ticks;
+    in property <[NodeRow]> nodes;
+    in property <bool> loaded;
+    in property <int> running;
+    in property <int> starting;
+    in property <int> failing;
+    in property <[Row]> attention;
+    in property <[Row]> events;
+}
+
+component Section inherits VerticalLayout {
+    in property <string> label;
+    alignment: start;
+    Lb {
+        text: label;
+    }
+
+    Rectangle {
+        height: 8px;
+    }
+
+    Rule { }
+
+    Rectangle {
+        height: 4px;
+    }
+
+    @children
+}
+
+component Dl inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <color> color: Pal.ink;
+    spacing: 7px;
+    alignment: start;
+    horizontal-stretch: 0;
+    Lb {
+        text: label;
+    }
+
+    Text {
+        text: value;
+        color: color;
+        font-family: Pal.mono;
+        font-size: 14px;
+        vertical-alignment: center;
+    }
+}
+
+component Title inherits HorizontalLayout {
+    spacing: 12px;
+    if Cluster.logo.width > 0: Image {
+        source: Cluster.logo;
+        width: 26px;
+        height: 26px;
+        y: (parent.height - self.height) / 2;
+    }
+    Text {
+        text: Cluster.name;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 4.8px;
+        vertical-alignment: center;
+        color: Pal.ink;
+    }
+}
+
+component Err inherits Text {
+    text: Cluster.error;
+    color: Pal.warning;
+    font-family: Pal.mono;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// landscape: one row
+component Header inherits VerticalLayout {
+    HorizontalLayout {
+        spacing: 22px;
+        Title { }
+
+        Dl {
+            label: "TALOS";
+            value: Cluster.os;
+        }
+
+        Dl {
+            label: "KUBERNETES";
+            value: Cluster.kubernetes;
+        }
+
+        Err {
+            horizontal-stretch: 1;
+        }
+
+        Dl {
+            label: "NODES READY";
+            value: Cluster.ready;
+            color: Cluster.all-ready ? Pal.ink : Pal.warning;
+        }
+    }
+
+    Rule { }
+}
+
+// portrait: the name and the nodes ready, then the versions, then the error if any
+component PortraitHeader inherits VerticalLayout {
+    spacing: 12px;
+    GridLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 12px;
+        Row {
+            Title {
+                horizontal-stretch: 1;
+            }
+
+            Dl {
+                label: "NODES READY";
+                value: Cluster.ready;
+                color: Cluster.all-ready ? Pal.ink : Pal.warning;
+            }
+        }
+
+        Row {
+            Dl {
+                label: "TALOS";
+                value: Cluster.os;
+            }
+
+            Dl {
+                label: "KUBERNETES";
+                value: Cluster.kubernetes;
+            }
+        }
+    }
+
+    if Cluster.error != "": Err {
+        wrap: word-wrap;
+        overflow: clip;
+    }
+    Rule { }
+}
+
+component ResRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <Res> res;
+    in property <[float]> ticks;
+    property <float> shown: res.frac;
+    animate shown {
+        duration: 900ms;
+        easing: cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    height: 38px;
+    spacing: 14px;
+    Lb {
+        width: 84px;
+        text: label;
+    }
+
+    Text {
+        width: 70px;
+        text: Cluster.loaded ? "\{round(shown * 100)}%" : "";
+        font-family: Pal.mono;
+        font-size: 23px;
+        letter-spacing: -0.69px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        color: Pal.ink;
+    }
+
+    bar := Rectangle {
+        horizontal-stretch: 1;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 4px;
+            background: Pal.line;
+            Rectangle {
+                x: 0;
+                width: parent.width * shown;
+                background: Pal.tone(res.tone);
+            }
+        }
+
+        // one tick per node when there are several: where each node sits on the cluster's scale
+        for t in ticks: Rectangle {
+            property <float> v: t;
+            animate v {
+                duration: 900ms;
+                easing: cubic-bezier(0.2, 0.7, 0.2, 1);
+            }
+            x: bar.width * v;
+            y: (bar.height - self.height) / 2;
+            width: 1px;
+            height: 12px;
+            background: Pal.dim;
+        }
+    }
+
+    Text {
+        width: 150px;
+        text: res.abs;
+        font-family: Pal.mono;
+        font-size: 14px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        color: Pal.dim;
+    }
+}
+
+component Resources inherits Section {
+    label: "RESOURCES";
+    ResRow {
+        label: "CPU";
+        res: Cluster.cpu;
+        ticks: Cluster.cpu-ticks;
+    }
+
+    ResRow {
+        label: "MEMORY";
+        res: Cluster.memory;
+        ticks: Cluster.memory-ticks;
+    }
+
+    ResRow {
+        label: "STORAGE";
+        res: Cluster.disk;
+        ticks: Cluster.disk-ticks;
+    }
+}
+
+component Th inherits Text {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.32px;
+    color: Pal.unlit;
+    horizontal-alignment: right;
+}
+
+component Td inherits Text {
+    in property <int> tone;
+    in property <bool> down;
+    font-family: Pal.mono;
+    font-size: 14px;
+    horizontal-alignment: right;
+    vertical-alignment: center;
+    color: down ? Pal.warning : Pal.tone(tone);
+}
+
+// the table's columns after the name
+component Cols inherits HorizontalLayout {
+    in property <length> cpu: 52px;
+    in property <length> memory: 66px;
+    in property <length> disk: 70px;
+    in property <length> pods: 44px;
+    in property <length> kubelet: 74px;
+    in property <length> since: 70px;
+}
+
+component Nodes inherits VerticalLayout {
+    alignment: start;
+    Lb {
+        text: "NODES";
+    }
+
+    Rectangle {
+        height: 8px;
+    }
+
+    Rule { }
+
+    Rectangle {
+        height: 4px;
+    }
+
+    c := Cols {
+        padding-top: 8px;
+        padding-bottom: 6px;
+        Th {
+            text: "NODE";
+            horizontal-alignment: left;
+            horizontal-stretch: 1;
+        }
+
+        Th {
+            text: "CPU";
+            width: c.cpu;
+        }
+
+        Th {
+            text: "MEMORY";
+            width: c.memory;
+        }
+
+        Th {
+            text: "STORAGE";
+            width: c.disk;
+        }
+
+        Th {
+            text: "PODS";
+            width: c.pods;
+        }
+
+        Th {
+            text: "KUBELET";
+            width: c.kubelet;
+        }
+
+        Th {
+            text: "SINCE";
+            width: c.since;
+        }
+    }
+
+    for n in Cluster.nodes: VerticalLayout {
+        Rule { }
+
+        Cols {
+            height: 31px;
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 10px;
+                Rectangle {
+                    width: 7px;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        height: 7px;
+                        border-radius: 3.5px;
+                        background: n.down ? Pal.warning : Pal.ink;
+                    }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: n.name;
+                    font-size: 15px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    color: n.down ? Pal.warning : Pal.ink;
+                }
+            }
+
+            Td {
+                width: c.cpu;
+                text: n.cpu;
+                tone: n.cpu-tone;
+                down: n.down;
+            }
+
+            Td {
+                width: c.memory;
+                text: n.memory;
+                tone: n.memory-tone;
+                down: n.down;
+            }
+
+            Td {
+                width: c.disk;
+                text: n.disk;
+                tone: n.disk-tone;
+                down: n.down;
+            }
+
+            Td {
+                width: c.pods;
+                text: n.pods;
+                down: n.down;
+            }
+
+            Td {
+                width: c.kubelet;
+                text: n.kubelet;
+                down: n.down;
+            }
+
+            Td {
+                width: c.since;
+                text: n.since;
+                down: n.down;
+            }
+        }
+    }
+}
+
+component Count inherits VerticalLayout {
+    in property <string> label;
+    in property <int> value;
+    in property <color> color: Pal.ink;
+    in property <bool> loaded;
+    property <float> shown: value;
+    animate shown {
+        duration: 900ms;
+        easing: cubic-bezier(0.215, 0.61, 0.355, 1);
+    }
+    horizontal-stretch: 1;
+    spacing: 7px;
+    Lb {
+        text: label;
+    }
+
+    Text {
+        text: loaded ? round(shown) : "–";
+        font-family: Pal.mono;
+        font-size: 34px;
+        letter-spacing: -1.36px;
+        color: color;
+        animate color { duration: 300ms; }
+    }
+}
+
+component Pods inherits Section {
+    label: "PODS";
+    HorizontalLayout {
+        padding-top: 4px;
+        Count {
+            label: "RUNNING";
+            value: Cluster.running;
+            loaded: Cluster.loaded;
+        }
+
+        Count {
+            label: "STARTING";
+            value: Cluster.starting;
+            loaded: Cluster.loaded;
+            color: Cluster.starting > 0 ? Pal.caution : Pal.unlit;
+        }
+
+        Count {
+            label: "FAILING";
+            value: Cluster.failing;
+            loaded: Cluster.loaded;
+            color: Cluster.failing > 0 ? Pal.warning : Pal.unlit;
+        }
+    }
+}
+
+component Mono inherits Text {
+    font-family: Pal.mono;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+
+component Dim inherits Text {
+    font-family: Pal.sans;
+    font-size: 14px;
+    color: Pal.dim;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component ListRow inherits VerticalLayout {
+    in property <bool> first;
+    if !first: Rule { }
+    @children
+}
+
+component None inherits Text {
+    font-family: Pal.mono;
+    font-size: 14px;
+    color: Pal.unlit;
+    height: 31px;
+    vertical-alignment: center;
+}
+
+component Attention inherits Section {
+    label: "NEEDS ATTENTION";
+    for r[i] in Cluster.attention: ListRow {
+        first: i == 0;
+        HorizontalLayout {
+            height: 31px;
+            spacing: 10px;
+            Mono {
+                width: 50px;
+                text: r.t;
+                color: Pal.dim;
+            }
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px;
+                Mono {
+                    text: r.what;
+                    color: Pal.tone(r.tone);
+                    overflow: elide;
+                }
+
+                Dim {
+                    text: r.sub;
+                    horizontal-stretch: 1;
+                }
+            }
+
+            Mono {
+                text: r.why;
+                font-weight: 700;
+                color: Pal.tone(r.tone);
+            }
+        }
+    }
+    if Cluster.loaded && Cluster.attention.length == 0: None {
+        text: "All pods running.";
+    }
+}
+
+component Warnings inherits Section {
+    label: "WARNINGS · 15 MIN";
+    for r[i] in Cluster.events: ListRow {
+        first: i == 0;
+        HorizontalLayout {
+            height: 31px;
+            spacing: 10px;
+            Mono {
+                width: 50px;
+                text: r.t;
+                color: Pal.dim;
+            }
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px;
+                Dim {
+                    text: r.why;
+                    font-weight: 700;
+                    overflow: clip;
+                }
+
+                Mono {
+                    text: r.what;
+                    color: Pal.tone(r.tone);
+                    overflow: elide;
+                }
+
+                Dim {
+                    text: r.sub;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+    if Cluster.loaded && Cluster.events.length == 0: None {
+        text: "No warnings.";
+    }
+}
+
+// A cluster's dashboard: two columns in landscape, one in portrait.
+export component ClusterPage inherits Window {
+    in property <string> page-title;
+    title: page-title;
+    background: Pal.ground;
+    default-font-family: Pal.sans;
+    default-font-size: 15px;
+    property <bool> portrait: self.height > self.width;
+
+    if !portrait: VerticalLayout {
+        padding-top: 14px;
+        padding-right: 24px;
+        padding-bottom: 16px;
+        padding-left: 22px;
+        spacing: 14px;
+        Header {
+            height: 30px;
+        }
+
+        HorizontalLayout {
+            VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 0;
+                alignment: start;
+                spacing: 18px;
+                Resources { }
+
+                Nodes { }
+            }
+
+            Rectangle {
+                width: 24px;
+            }
+
+            Rectangle {
+                width: 1px;
+                background: Pal.line;
+            }
+
+            Rectangle {
+                width: 26px;
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 0;
+                alignment: start;
+                spacing: 18px;
+                Pods { }
+
+                Attention { }
+
+                Warnings { }
+            }
+        }
+    }
+    if portrait: VerticalLayout {
+        padding-top: 18px;
+        padding-right: 20px;
+        padding-bottom: 16px;
+        padding-left: 20px;
+        spacing: 40px;
+        alignment: start;
+        PortraitHeader { }
+
+        Resources { }
+
+        Nodes { }
+
+        Pods { }
+
+        Attention { }
+
+        Warnings { }
+    }
+}
+
+// The TRMNL screen, white on black (e-ink screens are black on white), never larger than its own size.
+export component TrmnlPage inherits Window {
+    in property <string> page-title;
+    in property <image> screen;
+    in property <string> error;
+    title: page-title;
+    background: Pal.ground;
+    property <float> k: min(1, self.width / max(1px, screen.width * 1px), self.height / max(1px, screen.height * 1px));
+    Image {
+        source: screen;
+        width: screen.width * 1px * k;
+        height: screen.height * 1px * k;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+
+    // centred, clear of the screen's rounded corners
+    Text {
+        x: 48px;
+        width: parent.width - 96px;
+        y: parent.height - 24px - self.height;
+        text: error;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        font-family: Pal.mono;
+        font-size: 12px;
+        color: Pal.warning;
+    }
+}

@@ -48,14 +48,15 @@ server:
   resources:
     requests: { cpu: 10m, memory: 48Mi }
 
-# The pages on screen: one window and workspace each, in order.
+# The pages on screen: one native window and workspace each, in order.
 kiosk:
-  # title (a plain name), url (on the server, like /trmnl, or absolute) and icon. Empty: the TRMNL screen if
+  # title (a plain name), url and icon. The url is the server's (/trmnl, /?cluster=<name>) or another dashboard
+  # server's (absolute): the kiosk draws those pages itself, not arbitrary web pages. Empty: the TRMNL screen if
   # there is one, then each cluster.
   pages: []
   slideshow: 30  # seconds on a workspace before the next one, restarted by a tap; 0: no slideshow
-  resources:
-    requests: { cpu: 50m, memory: 256Mi }
+  resources:  # about 10 MiB per page and buffer, at 1080x2340
+    requests: { cpu: 50m, memory: 128Mi }
 
 # The power menu: the power button opens it over the pages, with this node's state and what's needed to move
 # or unplug it safely: drain and uncordon, reboot and power off, the USB-C port's data and power roles. Its
@@ -70,7 +71,7 @@ menu:
   # the battery floor for powering the USB-C port (back to sink below it), and the runtime estimate
   battery: { floor: 20, mah: 4030, drawMa: 360 }
   resources:
-    requests: { cpu: 10m, memory: 256Mi }
+    requests: { cpu: 10m, memory: 96Mi }
 
 compositor:
   resources:

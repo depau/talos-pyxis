@@ -1,0 +1,1041 @@
+import { Pal, Rule } from "common.slint";
+
+// tone: 0 normal, 1 caution, 2 warning, 3 unknown (unlit)
+export struct Stat {
+    k: string,
+    v: string,
+    d: string,
+    tone: int,
+}
+
+export struct Notice {
+    tone: int,
+    title: string,
+    text: string,
+}
+
+export struct Action {
+    icon: string,
+    title: string,
+    hint: string,
+    act: string,
+    arg: string,
+    off: bool,
+    danger: bool,
+}
+
+// a two-way switch: second (b) selected or the first (a); act-a/act-b empty: not tappable
+export struct Role {
+    label: string,
+    a: string,
+    ah: string,
+    b: string,
+    bh: string,
+    second: bool,
+    blocked: bool,
+    caution: bool,
+    note: string,
+    act-a: string,
+    arg-a: string,
+    act-b: string,
+    arg-b: string,
+}
+
+// state: 0 planned, 1 to do, 2 doing, 3 done
+export struct Step {
+    state: int,
+    n: string,
+    title: string,
+    text: string,
+}
+
+// state: 0 waiting, 1 moving, 2 moved, 3 stays
+export struct Drain {
+    ns: string,
+    count: string,
+    status: string,
+    state: int,
+}
+
+// the menu's state, set by menu.rs; the callbacks go back to it
+export global Menu {
+    // 0 main, 1 confirmation, 2 drain progress, 3 going down
+    in property <int> view: -1;
+    // the header: 0 ready, 1 cordoned, 2 not ready
+    in property <string> name;
+    in property <int> head-state;
+    in property <string> head-sub;
+    in property <bool> closable: true;
+    in property <[Notice]> notices;
+    in property <string> flash;
+    // main
+    in property <[Stat]> stats;
+    in property <string> node-note;
+    in property <Action> node-action;
+    in property <string> port-note;
+    in property <[Role]> roles;
+    in property <string> power-note;
+    in property <[Action]> actions;
+    // confirmation, progress, going down
+    in property <string> kick-icon;
+    in property <int> kick-tone;
+    in property <string> kick;
+    in property <string> headline;
+    in property <string> lead;
+    in property <string> steps-note;
+    in property <[Step]> steps;
+    in property <int> hold-tone;
+    in property <string> hold-label;
+    in property <string> hold-secs;
+    in property <string> hold-kind;
+    in property <bool> hold-full;
+    in property <float> hold-progress;
+    in property <string> foot;
+    // progress
+    in property <string> fig;
+    in property <string> fig-label;
+    in property <string> fig-sub;
+    in property <int> seg-total;
+    in property <int> seg-on;
+    in property <string> ns-note;
+    in property <[Drain]> drains;
+    in property <bool> can-stop;
+
+    callback act(string, string);
+    callback hold-start(string);
+    callback hold-stop();
+    callback touched();
+}
+
+component Fa inherits Text {
+    font-family: Pal.fa;
+    font-weight: 900;
+    font-size: 20px;
+    vertical-alignment: center;
+    horizontal-alignment: center;
+}
+
+component K inherits Text {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.76px;
+    color: Pal.dim;
+    vertical-alignment: center;
+}
+
+component Hint inherits Text {
+    vertical-stretch: 0;
+    font-size: 13px;
+    color: Pal.dim;
+    wrap: word-wrap;
+}
+
+component Tap inherits TouchArea {
+    in property <string> act;
+    in property <string> arg;
+    in property <bool> off;
+    enabled: !off && act != "";
+    clicked => {
+        Menu.act(act, arg);
+    }
+}
+
+component Header inherits HorizontalLayout {
+    vertical-stretch: 0;
+    height: 72px;
+    spacing: 14px;
+    property <color> tone: Menu.head-state == 2 ? Pal.warning : Menu.head-state == 1 ? Pal.caution : Pal.ink;
+    Rectangle {
+        width: 10px;
+        Rectangle {
+            height: 10px;
+            border-radius: 5px;
+            background: tone;
+        }
+    }
+
+    Text {
+        text: Menu.name;
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: 5.7px;
+        vertical-alignment: center;
+        color: Pal.ink;
+    }
+
+    Text {
+        horizontal-stretch: 1;
+        text: Menu.head-sub;
+        color: Menu.head-state == 0 ? Pal.dim : tone;
+        font-weight: Menu.head-state == 0 ? 400 : 600;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+
+    if Menu.closable: Rectangle {
+        width: 56px;
+        height: 56px;
+        y: 8px;
+        border-radius: 28px;
+        background: x.pressed ? Pal.unlit : Pal.line;
+        Fa {
+            text: "\u{f00d}";
+            font-size: 18px;
+            color: Pal.ink;
+        }
+
+        x := Tap {
+            act: "close";
+        }
+    }
+}
+
+component NoticeBox inherits Rectangle {
+    vertical-stretch: 0;
+    in property <Notice> n;
+    property <color> tone: n.tone == 2 ? Pal.warning : Pal.caution;
+    border-width: 1px;
+    border-color: tone;
+    border-radius: 14px;
+    HorizontalLayout {
+        padding-top: 14px;
+        padding-bottom: 14px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 14px;
+        Fa {
+            text: "\u{f071}";
+            color: tone;
+            vertical-alignment: top;
+            width: 22px;
+        }
+
+        VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: n.title;
+                font-size: 17px;
+                font-weight: 700;
+                color: tone;
+                wrap: word-wrap;
+            }
+
+            if n.text != "": Text {
+                text: n.text;
+                font-size: 13px;
+                color: Pal.ink;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component Label inherits VerticalLayout {
+    vertical-stretch: 0;
+    in property <string> text;
+    in property <string> note;
+    spacing: 9px;
+    HorizontalLayout {
+        spacing: 12px;
+        K {
+            text: root.text;
+            horizontal-stretch: 1;
+        }
+
+        K {
+            text: note.to-uppercase();
+            font-weight: 500;
+        }
+    }
+
+    Rule { }
+}
+
+component StatRow inherits VerticalLayout {
+    vertical-stretch: 0;
+    in property <Stat> s;
+    HorizontalLayout {
+        height: 45px;
+        spacing: 8px;
+        K {
+            text: s.k;
+            width: 96px;
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: s.v;
+            font-weight: s.tone == 3 ? 500 : 600;
+            color: Pal.tone(s.tone);
+            overflow: elide;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: s.d;
+            font-family: Pal.mono;
+            font-size: 13px;
+            color: Pal.dim;
+            vertical-alignment: center;
+        }
+    }
+
+    Rule { }
+}
+
+component StatTile inherits Rectangle {
+    in property <Stat> s;
+    border-width: 1px;
+    border-color: Pal.line;
+    border-radius: 14px;
+    VerticalLayout {
+        padding-top: 13px;
+        padding-bottom: 14px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 5px;
+        K {
+            text: s.k;
+        }
+
+        Text {
+            text: s.v;
+            font-size: 17px;
+            font-weight: 700;
+            color: Pal.tone(s.tone);
+            overflow: elide;
+        }
+
+        Text {
+            text: s.d;
+            font-family: Pal.mono;
+            font-size: 13px;
+            color: Pal.dim;
+            overflow: elide;
+        }
+    }
+}
+
+component ActionIcon inherits Rectangle {
+    in property <Action> a;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: Pal.line;
+    Fa {
+        text: a.icon;
+        color: a.off ? Pal.unlit : a.danger ? Pal.warning : Pal.ink;
+    }
+}
+
+component ActionText inherits VerticalLayout {
+    in property <Action> a;
+    spacing: 3px;
+    Text {
+        text: a.title;
+        font-size: 17px;
+        font-weight: a.off ? 500 : 600;
+        color: a.off ? Pal.dim : Pal.ink;
+    }
+
+    Hint {
+        text: a.hint;
+        color: a.off ? Pal.unlit : Pal.dim;
+    }
+}
+
+component WideAction inherits Rectangle {
+    vertical-stretch: 0;
+    in property <Action> a;
+    border-width: 1px;
+    border-color: Pal.line;
+    border-radius: 14px;
+    background: t.pressed ? Pal.line : transparent;
+    min-height: 78px;
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        alignment: start;
+        ActionIcon {
+            a: a;
+            y: (parent.height - self.height) / 2;
+        }
+
+        ActionText {
+            a: a;
+            alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+
+    t := Tap {
+        act: a.act;
+        arg: a.arg;
+        off: a.off;
+    }
+}
+
+component TileAction inherits Rectangle {
+    vertical-stretch: 0;
+    in property <Action> a;
+    border-width: 1px;
+    border-color: Pal.line;
+    border-radius: 14px;
+    background: t.pressed ? Pal.line : transparent;
+    min-height: 132px;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: start;
+            ActionIcon {
+                a: a;
+            }
+        }
+
+        ActionText {
+            a: a;
+        }
+    }
+
+    t := Tap {
+        act: a.act;
+        arg: a.arg;
+        off: a.off;
+    }
+}
+
+component Option inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    in property <bool> selected;
+    in property <bool> blocked;
+    in property <string> act;
+    in property <string> arg;
+    height: 64px;
+    border-radius: 10px;
+    background: selected || t.pressed ? Pal.line : transparent;
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: title;
+            font-size: 19px;
+            font-weight: blocked ? 500 : 600;
+            color: blocked ? Pal.unlit : selected ? Pal.ink : Pal.dim;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: hint;
+            font-size: 13px;
+            color: blocked ? Pal.unlit : Pal.dim;
+            horizontal-alignment: center;
+        }
+    }
+
+    t := Tap {
+        act: act;
+        arg: arg;
+    }
+}
+
+component RoleSwitch inherits VerticalLayout {
+    vertical-stretch: 0;
+    in property <Role> r;
+    spacing: 8px;
+    K {
+        text: r.label;
+    }
+
+    Rectangle {
+        border-width: 1px;
+        border-color: Pal.line;
+        border-radius: 14px;
+        HorizontalLayout {
+            padding: 4px;
+            spacing: 4px;
+            Option {
+                title: r.a;
+                hint: r.ah;
+                selected: !r.second;
+                act: r.act-a;
+                arg: r.arg-a;
+            }
+
+            Option {
+                title: r.b;
+                hint: r.bh;
+                selected: r.second;
+                blocked: r.blocked;
+                act: r.act-b;
+                arg: r.arg-b;
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 7px;
+        if r.blocked: Fa {
+            text: "\u{f023}";
+            font-size: 10px;
+            color: Pal.ink;
+        }
+        Hint {
+            horizontal-stretch: 1;
+            text: r.note;
+            color: r.blocked ? Pal.ink : r.caution ? Pal.caution : Pal.dim;
+        }
+    }
+}
+
+component Kick inherits HorizontalLayout {
+    vertical-stretch: 0;
+    spacing: 10px;
+    alignment: start;
+    Fa {
+        text: Menu.kick-icon;
+        font-size: 14px;
+        color: Menu.kick-tone == 2 ? Pal.warning : Menu.kick-tone == 1 ? Pal.caution : Pal.dim;
+    }
+
+    K {
+        text: Menu.kick;
+    }
+}
+
+component Headline inherits Text {
+    vertical-stretch: 0;
+    text: Menu.headline;
+    font-size: 34px;
+    font-weight: 800;
+    color: Pal.ink;
+    wrap: word-wrap;
+}
+
+component Lead inherits Text {
+    vertical-stretch: 0;
+    text: Menu.lead;
+    color: Pal.dim;
+    wrap: word-wrap;
+}
+
+component StepRow inherits HorizontalLayout {
+    vertical-stretch: 0;
+    in property <Step> s;
+    padding-top: 9px;
+    padding-bottom: 9px;
+    spacing: 14px;
+    alignment: start;
+    Rectangle {
+        width: 28px;
+        height: 28px;
+        y: 1px;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: s.state == 3 ? Pal.line : s.state == 2 ? Pal.ink : Pal.unlit;
+        background: s.state == 3 ? Pal.line : transparent;
+        if s.state < 2: Text {
+            text: s.n;
+            font-family: Pal.mono;
+            font-size: 13px;
+            color: Pal.dim;
+        }
+        if s.state == 3: Fa {
+            text: "\u{f00c}";
+            font-size: 12px;
+            color: Pal.ink;
+        }
+        if s.state == 2: Rectangle {
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background: Pal.ink;
+        }
+    }
+
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text {
+            text: s.title;
+            font-weight: s.state == 2 ? 700 : s.state == 0 ? 600 : 500;
+            color: s.state == 0 || s.state == 2 ? Pal.ink : Pal.dim;
+            wrap: word-wrap;
+        }
+
+        Hint {
+            text: s.text;
+            color: s.state == 1 ? Pal.unlit : Pal.dim;
+        }
+    }
+}
+
+component Steps inherits VerticalLayout {
+    vertical-stretch: 0;
+    for s in Menu.steps: StepRow {
+        s: s;
+    }
+}
+
+component Button inherits Rectangle {
+    vertical-stretch: 0;
+    in property <string> text;
+    in property <string> act;
+    height: 56px;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Pal.unlit;
+    background: t.pressed ? Pal.line : transparent;
+    Text {
+        text: root.text;
+        font-size: 17px;
+        font-weight: 600;
+        color: Pal.ink;
+    }
+
+    t := Tap {
+        act: act;
+    }
+}
+
+// held for its time (Menu.hold-progress, from menu.rs) to act; let go or slide off to stop
+component HoldButton inherits Rectangle {
+    vertical-stretch: 0;
+    property <color> tone: Menu.hold-tone == 1 ? Pal.caution : Pal.warning;
+    height: 72px;
+    border-radius: 14px;
+    border-width: 1.5px;
+    border-color: tone;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * (Menu.hold-full ? 1 : Menu.hold-progress);
+        background: tone;
+        opacity: 0.3;
+    }
+
+    HorizontalLayout {
+        padding-left: 22px;
+        padding-right: 22px;
+        Text {
+            horizontal-stretch: 1;
+            text: Menu.hold-full ? "Starting…" : Menu.hold-label;
+            font-size: 17px;
+            font-weight: 700;
+            color: tone;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: Menu.hold-secs;
+            font-family: Pal.mono;
+            font-size: 13px;
+            color: Pal.dim;
+            vertical-alignment: center;
+        }
+    }
+
+    TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                Menu.hold-start(Menu.hold-kind);
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                Menu.hold-stop();
+            }
+        }
+        moved => {
+            if self.mouse-x < 0 || self.mouse-y < 0 || self.mouse-x > self.width || self.mouse-y > self.height {
+                Menu.hold-stop();
+            }
+        }
+    }
+}
+
+component Flash inherits VerticalLayout {
+    vertical-stretch: 0;
+    if Menu.flash != "": NoticeBox {
+        n: { tone: 2, title: Menu.flash };
+    }
+}
+
+component FootText inherits Text {
+    vertical-stretch: 0;
+    text: Menu.foot;
+    font-size: 13px;
+    color: Pal.dim;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+}
+
+component Gap inherits Rectangle {
+    vertical-stretch: 0;
+    in property <length> h;
+    height: h;
+}
+
+component MainView inherits VerticalLayout {
+    if Menu.notices.length > 0: VerticalLayout {
+        spacing: 12px;
+        padding-bottom: 14px;
+        for n in Menu.notices: NoticeBox {
+            n: n;
+        }
+    }
+    Rule { }
+
+    for s in Menu.stats: StatRow {
+        s: s;
+    }
+    Gap {
+        h: 28px;
+    }
+
+    Label {
+        text: "NODE";
+        note: Menu.node-note;
+    }
+
+    Gap {
+        h: 12px;
+    }
+
+    WideAction {
+        a: Menu.node-action;
+    }
+
+    Gap {
+        h: 28px;
+    }
+
+    Label {
+        text: "USB-C PORT";
+        note: Menu.port-note;
+    }
+
+    VerticalLayout {
+        padding-top: 14px;
+        spacing: 18px;
+        for r in Menu.roles: RoleSwitch {
+            r: r;
+        }
+    }
+
+    Gap {
+        h: 28px;
+    }
+
+    Label {
+        text: "POWER";
+        note: Menu.power-note;
+    }
+
+    HorizontalLayout {
+        padding-top: 12px;
+        spacing: 12px;
+        for a in Menu.actions: TileAction {
+            a: a;
+            horizontal-stretch: 1;
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+        min-height: 16px;
+    }
+
+    Hint {
+        text: "Closes by itself after 30 s untouched · or press the power button again";
+        horizontal-alignment: center;
+    }
+}
+
+component ConfirmView inherits VerticalLayout {
+    Gap {
+        h: 22px;
+    }
+
+    Kick { }
+
+    Gap {
+        h: 14px;
+    }
+
+    Headline { }
+
+    if Menu.lead != "": VerticalLayout {
+        padding-top: 14px;
+        Lead { }
+    }
+    if Menu.stats.length == 2: HorizontalLayout {
+        padding-top: 24px;
+        spacing: 8px;
+        StatTile {
+            s: Menu.stats[0];
+            horizontal-stretch: 1;
+            preferred-width: 0;
+        }
+
+        Fa {
+            text: "\u{f054}";
+            font-size: 16px;
+            color: Pal.dim;
+            width: 28px;
+        }
+
+        StatTile {
+            s: Menu.stats[1];
+            horizontal-stretch: 1;
+            preferred-width: 0;
+        }
+    }
+    for n in Menu.notices: VerticalLayout {
+        padding-top: 16px;
+        NoticeBox {
+            n: n;
+        }
+    }
+    Gap {
+        h: 30px;
+    }
+
+    Label {
+        text: "WHAT HAPPENS";
+        note: Menu.steps-note;
+    }
+
+    Gap {
+        h: 8px;
+    }
+
+    Steps { }
+
+    Rectangle {
+        vertical-stretch: 1;
+        min-height: 24px;
+    }
+
+    VerticalLayout {
+        spacing: 12px;
+        Flash { }
+
+        HoldButton { }
+
+        Button {
+            text: "Cancel";
+            act: "cancel";
+        }
+
+        FootText { }
+    }
+}
+
+component ProgressView inherits VerticalLayout {
+    Gap {
+        h: 22px;
+    }
+
+    Kick { }
+
+    HorizontalLayout {
+        padding-top: 22px;
+        spacing: 22px;
+        alignment: start;
+        Text {
+            text: Menu.fig;
+            font-family: Pal.mono;
+            font-size: 96px;
+            letter-spacing: -3.84px;
+            color: Pal.ink;
+        }
+
+        VerticalLayout {
+            alignment: end;
+            padding-bottom: 14px;
+            spacing: 6px;
+            K {
+                text: Menu.fig-label;
+            }
+
+            Text {
+                text: Menu.fig-sub;
+                font-family: Pal.mono;
+                font-size: 13px;
+                color: Pal.dim;
+            }
+        }
+    }
+
+    if Menu.seg-total > 0: HorizontalLayout {
+        padding-top: 24px;
+        spacing: 4px;
+        for i in Menu.seg-total: Rectangle {
+            height: 4px;
+            horizontal-stretch: 1;
+            background: i < Menu.seg-on ? Pal.ink : Pal.line;
+        }
+    }
+    Gap {
+        h: 34px;
+    }
+
+    Label {
+        text: "BY NAMESPACE";
+        note: Menu.ns-note;
+    }
+
+    for d in Menu.drains: VerticalLayout {
+        HorizontalLayout {
+            height: 39px;
+            spacing: 10px;
+            Text {
+                text: d.ns;
+                font-family: Pal.mono;
+                font-size: 13px;
+                color: d.state == 2 ? Pal.unlit : d.state == 3 ? Pal.dim : Pal.ink;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                text: d.count;
+                font-size: 13px;
+                color: d.state == 2 ? Pal.unlit : Pal.dim;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: d.status;
+                font-size: 13px;
+                font-weight: 700;
+                color: d.state == 2 ? Pal.unlit : d.state == 1 ? Pal.ink : Pal.dim;
+                vertical-alignment: center;
+            }
+        }
+
+        Rule { }
+    }
+    Gap {
+        h: 26px;
+    }
+
+    Steps { }
+
+    Rectangle {
+        vertical-stretch: 1;
+        min-height: 24px;
+    }
+
+    VerticalLayout {
+        spacing: 12px;
+        Flash { }
+
+        if Menu.can-stop: Button {
+            text: "Cancel and uncordon";
+            act: "stop";
+        }
+        FootText { }
+    }
+}
+
+component GoingDownView inherits VerticalLayout {
+    in property <length> vh;
+    Rectangle {
+        height: clamp(vh * 0.14, 24px, 150px);
+    }
+
+    Fa {
+        text: "\u{f058}";
+        font-size: 56px;
+        horizontal-alignment: left;
+        color: Pal.ink;
+    }
+
+    Gap {
+        h: 26px;
+    }
+
+    Headline { }
+
+    Gap {
+        h: 14px;
+    }
+
+    Lead { }
+
+    Gap {
+        h: 30px;
+    }
+
+    Rule { }
+
+    Gap {
+        h: 12px;
+    }
+
+    Steps { }
+
+    Rectangle {
+        vertical-stretch: 1;
+        min-height: 24px;
+    }
+
+    FootText { }
+}
+
+// The power menu: a centred column, at most 540 px wide, that scrolls when taller than the window.
+export component MenuWindow inherits Window {
+    in property <string> page-title;
+    title: page-title;
+    background: Pal.ground;
+    default-font-family: Pal.sans;
+    default-font-size: 15px;
+    // a new view starts at its top
+    property <int> view: Menu.view;
+    changed view => {
+        fl.content-y = 0;
+    }
+    fl := Flickable {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        content-height: max(self.height, col.preferred-height);
+        flicked => {
+            Menu.touched();
+        }
+        // a touch anywhere keeps the menu open
+        TouchArea {
+            height: fl.content-height;
+            pointer-event(e) => {
+                Menu.touched();
+            }
+        }
+        col := VerticalLayout {
+            width: min(fl.width, 540px);
+            x: (fl.width - self.width) / 2;
+            height: fl.content-height;
+            padding-top: 6px;
+            padding-left: 30px;
+            padding-right: 30px;
+            padding-bottom: 30px;
+            if Menu.view >= 0: Header { }
+            if Menu.view == 0: MainView {
+                vertical-stretch: 1;
+            }
+            if Menu.view == 1: ConfirmView {
+                vertical-stretch: 1;
+            }
+            if Menu.view == 2: ProgressView {
+                vertical-stretch: 1;
+            }
+            if Menu.view == 3: GoingDownView {
+                vertical-stretch: 1;
+                vh: fl.height;
+            }
+        }
+    }
+}

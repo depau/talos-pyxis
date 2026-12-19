@@ -6,8 +6,8 @@
 Any switch (a tap on the bar, or the slideshow's own) restarts the countdown. Run it from sway (`exec`):
 swaymsg finds sway through SWAYSOCK; when sway goes away, so does this.
 
-A workspace whose windows showed nothing (all black) for its whole turn has them closed: a web view can wedge
-and stop drawing with its page still running, and closing the kiosk's window makes it exit and restart.
+A workspace whose windows showed nothing (all black) for its whole turn has them closed: a window can wedge and
+stop drawing with its process still running, and closing the kiosk's window makes it exit and restart.
 Loading pages are black for seconds, not a whole turn; an empty workspace shows the wallpaper. While a floating
 window shows (the power menu), the slideshow waits.
 """
