@@ -167,13 +167,13 @@ sway, waybar and the kiosk, plus the apps in `/usr/share/pyxis-dashboard/app`:
 
 - `pyxis-kiosk <app_id> <title>=<url>...` (`dashboard/image/kiosk`, Rust and Slint, drawn in software): the
   pages as native windows of one process, from the server's JSON; sway places them by title. The url's path
-  picks the page: `/trmnl`, `/menu` (the power menu, from `menu.py`'s API), anything else a cluster's dashboard.
+  picks the page: `/trmnl`, `/menu` (the power menu, below), anything else a cluster's dashboard.
 - `als.py`: eases the backlight to the ambient light sensor (host network for QRTR, privileged for sysfs).
 - `slideshow.py [seconds]`: shows the next workspace when none was switched to for a while (run from sway), and
   closes windows that stayed black for a whole turn (a wedged page; the kiosk restarts).
-- `dashboard.py`: the pages' data (`/api/state?cluster=<name>`, `/api/trmnl`, `/trmnl/image`) and the same
-  pages for a browser (`/?cluster=<name>`, `/trmnl`).
-- `menu.py`: the power menu. The power button shows it over the pages: the node's state, drain and
+- `dashboard.py`: the pages' data (`/api/state?cluster=<name>`, `/api/trmnl`, `/trmnl/image`, `/icons`).
+- The power menu (`pyxis-kiosk <app_id> menu=http://127.0.0.1:<port>/menu`, its API on that port for the
+  power button's binding). The power button shows it over the pages: the node's state, drain and
   uncordon, reboot and power off (through the Talos API), and the USB-C port's data role (host for a USB
   Ethernet adapter, device for USB networking to a router or PC) and power role (the phone powers the adapter
   from its battery: only with no charger on the port, which it checks, and back to charging at a battery floor).

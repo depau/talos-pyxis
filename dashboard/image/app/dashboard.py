@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Cluster dashboards and a TRMNL screen for the phone: the pages and their state as JSON.
+"""Cluster dashboards and a TRMNL screen for the phone: their state as JSON, which the kiosk draws.
 
-    /?cluster=<name>, /api/state?cluster=<name>   a cluster's nodes (usage from their kubelet summaries,
-                                                  through the API server), pods and recent warnings
-    /trmnl, /trmnl/image, /api/trmnl              the screen a TRMNL server has for this device
-    /icons/<name>.svg                             the icons (cluster logos)
+    /api/state?cluster=<name>     a cluster's nodes (usage from their kubelet summaries, through the API
+                                  server), pods and recent warnings
+    /trmnl/image, /api/trmnl      the screen a TRMNL server has for this device
+    /icons/<name>.svg             the icons (cluster logos)
 
 CLUSTERS (JSON) lists the clusters: [{"name": "aang"}, {"name": "zuko", "server": "https://...", "token":
 "/path", "ca": "/path"}]; server, token and CA default to this pod's own cluster and service account. Tokens
 are read on every request, so a rotated one is picked up. TRMNL_URL (the server), TRMNL_MAC and
 TRMNL_KEY_FILE enable the TRMNL client.
 """
-import hashlib
 import json
 import os
 import ssl
@@ -24,12 +23,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICONS = os.path.join(HERE, "..", "icons")
-PAGES = {"/": "dashboard.html", "/trmnl": "trmnl.html"}
 SA = "/var/run/secrets/kubernetes.io/serviceaccount"
 # at most one collection per cluster this often, however many pages poll: a small control plane notices
 CACHE_S = 10.0
-# a page reloads itself when the pages change (a new image)
-PAGE_ID = hashlib.sha256(b"".join(open(os.path.join(HERE, p), "rb").read() for p in PAGES.values())).hexdigest()[:12]
 
 
 def quantity(q):
@@ -119,7 +115,6 @@ class Cluster:
                   or (e["involvedObject"].get("namespace"), e["involvedObject"].get("name")) in names]
         events = sorted(events, key=lambda e: e.get("lastTimestamp") or e.get("eventTime"), reverse=True)[:4]
         return {
-            "page": PAGE_ID,
             "cluster": {"name": self.name, "ready": sum(n["ready"] for n in nodes), "nodes": len(nodes),
                         "os": nodes[0]["os"] if nodes else "", "kubernetes": nodes[0]["kubelet"] if nodes else ""},
             "nodes": nodes,
@@ -138,7 +133,7 @@ class Cluster:
                 try:
                     self.cached = self.collect()
                 except Exception as e:  # keep serving the last good state; the page shows the error
-                    self.cached = {**(self.cached or {"page": PAGE_ID, "cluster": {"name": self.name}}),
+                    self.cached = {**(self.cached or {"cluster": {"name": self.name}}),
                                    "error": str(e)}
                 self.at = time.monotonic()
             return self.cached
@@ -189,13 +184,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, "application/json", json.dumps(cluster.state()).encode())
         elif url.path == "/api/trmnl" and TRMNL:
             self.send(200, "application/json",
-                      json.dumps({"page": PAGE_ID, "version": TRMNL.version, "error": TRMNL.error}).encode())
+                      json.dumps({"version": TRMNL.version, "error": TRMNL.error}).encode())
         elif url.path == "/trmnl/image" and TRMNL and TRMNL.image:
             self.send(200, "image/png", TRMNL.image)
         elif url.path.startswith("/icons/") and os.path.basename(url.path) in os.listdir(ICONS):
             self.send(200, "image/svg+xml", open(os.path.join(ICONS, os.path.basename(url.path)), "rb").read())
-        elif url.path in PAGES:
-            self.send(200, "text/html; charset=utf-8", open(os.path.join(HERE, PAGES[url.path]), "rb").read())
         elif url.path == "/healthz":
             self.send(200, "text/plain", b"ok")
         else:
