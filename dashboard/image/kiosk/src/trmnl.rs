@@ -41,7 +41,8 @@ pub fn page(title: &str, origin: &str) -> TrmnlPage {
 fn fetch(agent: &ureq::Agent, url: &str) -> Option<SharedPixelBuffer<Rgb8Pixel>> {
     let mut r = agent.get(url).call().ok().filter(|r| r.status() == 200)?;
     let png = r.body_mut().read_to_vec().ok()?;
-    let mut img = image::load_from_memory(&png).ok()?.into_rgb8();
-    image::imageops::colorops::invert(&mut img);
-    Some(SharedPixelBuffer::clone_from_slice(img.as_raw(), img.width(), img.height()))
+    let img = image::load_from_memory(&png).ok()?.into_rgba8();
+    // inverted, then over the black ground: what a browser shows for `filter: invert(1)`
+    let rgb: Vec<u8> = img.pixels().flat_map(|p| [0, 1, 2].map(|i| ((255 - p[i] as u16) * p[3] as u16 / 255) as u8)).collect();
+    Some(SharedPixelBuffer::clone_from_slice(&rgb, img.width(), img.height()))
 }

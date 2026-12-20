@@ -13,6 +13,7 @@ pub fn page(title: &str, origin: &str, query: &str) -> ClusterPage {
     let ui = ClusterPage::new().unwrap();
     ui.set_page_title(title.into());
     let g = ui.global::<Cluster>();
+    g.set_name(title.to_uppercase().into()); // the page's name until the server tells the cluster's
     g.set_cpu_ticks(model());
     g.set_memory_ticks(model());
     g.set_disk_ticks(model());
@@ -69,6 +70,12 @@ fn frac(r: &Value) -> f64 {
     if t > 0.0 { r["used"].as_f64().unwrap_or(0.0) / t } else { 0.0 }
 }
 
+/// `x` with `d` decimals, halves rounded up like JavaScript's toFixed (Rust's formatting rounds them to even).
+fn fixed(x: f64, d: usize) -> String {
+    let p = 10f64.powi(d as i32);
+    format!("{:.d$}", (x * p).round() / p)
+}
+
 fn since(iso: &str) -> String {
     let Ok(t) = iso.parse::<jiff::Timestamp>() else { return String::new() };
     let s = jiff::Timestamp::now().as_second() - t.as_second();
@@ -112,15 +119,15 @@ fn apply(g: &Cluster, st: Option<Value>) {
         );
         (Res { frac: f as f32, abs: abs.into(), tone: level(f) }, ticks)
     };
-    let (cpu, t) = res("cpu", "cores", &|v| format!("{v:.1}"));
+    let (cpu, t) = res("cpu", "cores", &|v| fixed(v, 1));
     g.set_cpu(cpu);
     sync(g.get_cpu_ticks(), t);
-    let (memory, t) = res("memory", "GiB", &|v| format!("{:.1}", v / GIB));
+    let (memory, t) = res("memory", "GiB", &|v| fixed(v / GIB, 1));
     g.set_memory(memory);
     sync(g.get_memory_ticks(), t);
     let (disk, t) = res("disk", "GiB", &|v| {
         let v = v / GIB;
-        if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }
+        fixed(v, if v < 10.0 { 1 } else { 0 })
     });
     g.set_disk(disk);
     sync(g.get_disk_ticks(), t);
