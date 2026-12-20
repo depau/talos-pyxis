@@ -1,5 +1,6 @@
-//! The power menu: menu.py's /api/state every second, its actions as POSTs. menu.py shows and hides the window
-//! (sway's scratchpad); this draws what the state says and closes itself after 30 s untouched.
+//! The power menu's window: the backend's state (power.rs) every second, its actions as its API's POSTs. The
+//! backend shows and hides the window (sway's scratchpad); this draws what the state says and closes itself after
+//! 30 s untouched.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -10,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Timer, TimerMode};
 
-use crate::{Action, Drain, Menu, MenuWindow, Notice, Role, Stat, Step, agent, get_json, hhmm, model, s, sync};
+use crate::{Action, Drain, Menu, MenuWindow, Notice, Role, Stat, Step, hhmm, model, power, s, sync};
 
 const IDLE: Duration = Duration::from_secs(30);
 const FLASH: Duration = Duration::from_secs(4);
@@ -36,7 +37,6 @@ struct Op {
 
 struct St {
     ui: slint::Weak<MenuWindow>,
-    base: String,
     wake: mpsc::Sender<()>,
     s: Value, // the last /api/state
     view: String, // main | source | poweroff | reboot | host | device
@@ -61,7 +61,9 @@ fn with<R>(f: impl FnOnce(&mut St) -> R) -> Option<R> {
     ST.with(|st| st.borrow_mut().as_mut().map(f))
 }
 
-pub fn page(title: &str, origin: &str) -> MenuWindow {
+/// The menu window, and its backend's API on the url's host and port.
+pub fn page(title: &str, origin: &str, app_id: &str) -> MenuWindow {
+    power::serve(origin.split_once("://").map_or(origin, |(_, a)| a), app_id);
     let ui = MenuWindow::new().unwrap();
     ui.set_page_title(title.into());
     let g = ui.global::<Menu>();
@@ -97,16 +99,13 @@ pub fn page(title: &str, origin: &str) -> MenuWindow {
     });
 
     let (wake, woken) = mpsc::channel();
-    let (weak, url) = (ui.as_weak(), format!("{origin}/api/state"));
+    let weak = ui.as_weak();
     thread::spawn(move || {
-        let agent = agent();
         loop {
-            // an unanswered poll keeps the last state
-            if let Some(v) = get_json(&agent, &url) {
-                let _ = weak.upgrade_in_event_loop(move |_| {
-                    with(|st| state(st, v));
-                });
-            }
+            let v = power::state();
+            let _ = weak.upgrade_in_event_loop(move |_| {
+                with(|st| state(st, v));
+            });
             let _ = woken.recv_timeout(Duration::from_secs(1));
         }
     });
@@ -136,7 +135,6 @@ pub fn page(title: &str, origin: &str) -> MenuWindow {
     ST.with(|st| {
         *st.borrow_mut() = Some(St {
             ui: ui.as_weak(),
-            base: origin.to_string(),
             wake,
             s: Value::Null,
             view: "main".into(),
@@ -216,19 +214,10 @@ enum Then {
 }
 
 fn post(st: &St, path: &str, body: Value, then: Option<Then>) {
-    let (url, weak) = (format!("{}{path}", st.base), st.ui.clone());
+    let (path, weak) = (path.to_string(), st.ui.clone());
+    // off the UI thread: the actions call the API server, talosctl and swaymsg
     thread::spawn(move || {
-        let error = match agent().post(&url).send_json(&body) {
-            Ok(r) if r.status().is_success() => None,
-            Ok(mut r) => Some(
-                r.body_mut()
-                    .read_json::<Value>()
-                    .ok()
-                    .and_then(|v| v["error"].as_str().map(str::to_string))
-                    .unwrap_or_else(|| r.status().to_string()),
-            ),
-            Err(_) => Some("The menu service does not answer".to_string()),
-        };
+        let error = power::post(&path, &body).and_then(Result::err);
         let _ = weak.upgrade_in_event_loop(move |_| {
             with(|st| posted(st, error, then));
         });

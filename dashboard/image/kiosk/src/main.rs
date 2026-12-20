@@ -3,8 +3,9 @@
 //!     pyxis-kiosk <app_id> <title>=<url>...
 //!
 //! Each page is a window titled <title> with the Wayland app_id <app_id>: sway's `assign` rules put each on its
-//! workspace. The url's path picks what it shows: /trmnl the TRMNL screen and /menu the power menu (menu.py's API
-//! at the same origin); anything else is a cluster's dashboard (dashboard.py's /api/state, with the url's query).
+//! workspace. The url's path picks what it shows: /trmnl the TRMNL screen; /menu the power menu, whose backend
+//! (power.rs) serves its API on the url's host and port; anything else is a cluster's dashboard (dashboard.py's
+//! /api/state, with the url's query).
 //! Closing a window (the slideshow does when a workspace stays black) ends the process, and its pod restarts it.
 
 use std::time::Duration;
@@ -17,16 +18,18 @@ slint::include_modules!();
 
 mod cluster;
 mod menu;
+mod power;
 mod trmnl;
 
 fn main() -> Result<(), slint::PlatformError> {
     let mut args = std::env::args().skip(1);
     let app_id = args.next().expect("usage: pyxis-kiosk <app_id> <title>=<url>...");
     // software rendering into shared memory: no GPU buffers, no GL driver in the process
+    let id = app_id.clone();
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("software".into())
-        .with_winit_window_attributes_hook(move |a| a.with_name(app_id.clone(), ""))
+        .with_winit_window_attributes_hook(move |a| a.with_name(id.clone(), ""))
         .select()?;
     // the components must outlive the event loop: keep their handles
     let mut pages: Vec<Box<dyn std::any::Any>> = vec![];
@@ -39,7 +42,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
         pages.push(match path {
             "/trmnl" => show(trmnl::page(title, origin))?,
-            "/menu" => show(menu::page(title, origin))?,
+            "/menu" => show(menu::page(title, origin, &app_id))?,
             _ => show(cluster::page(title, origin, query))?,
         });
     }

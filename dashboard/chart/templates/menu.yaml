@@ -75,7 +75,7 @@ spec:
             - |
               until WAYLAND_DISPLAY=$(ls /run/dashboard | grep -m1 '^wayland-[0-9]*$'); do sleep 2; done
               export WAYLAND_DISPLAY
-              exec python3 -u /usr/share/pyxis-dashboard/app/menu.py {{ $name }} {{ .Values.menu.port }}
+              exec pyxis-kiosk {{ $name }} menu=http://127.0.0.1:{{ .Values.menu.port }}/menu
           env:
             - { name: XDG_RUNTIME_DIR, value: /run/dashboard }
             - { name: TZ, value: {{ .Values.timezone | quote }} }
