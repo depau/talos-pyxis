@@ -196,10 +196,10 @@ initramfs() {
 	log "initramfs"
 	local I=$B/initramfs T=$B/talos-initramfs R=$B/rootfs-extract
 	rm -rf "$I" "$R" && mkdir -p "$I/bin" "$I/sbin" "$I/usr/lib/modules" "$R"
-	unsquashfs -q -no-xattrs -f -d "$R" "$T/rootfs.sqsh" usr/bin/modprobe usr/lib/libcrypto.so.3 usr/lib/ld-musl-aarch64.so.1 >/dev/null
+	unsquashfs -q -no-xattrs -f -d "$R" "$T/rootfs.sqsh" usr/bin/modprobe usr/lib/libcrypto.so.4 usr/lib/ld-musl-aarch64.so.1 >/dev/null
 	cp "$T/init" "$I/talos-init"
 	cp "$R/usr/bin/modprobe" "$I/sbin/modprobe"
-	cp -L "$R/usr/lib/libcrypto.so.3" "$R/usr/lib/ld-musl-aarch64.so.1" "$I/usr/lib/"
+	cp -L "$R/usr/lib/libcrypto.so.4" "$R/usr/lib/ld-musl-aarch64.so.1" "$I/usr/lib/"
 	ln -s usr/lib "$I/lib"
 	docker run --rm --platform linux/arm64 -v "$I:/i" "alpine:$ALPINE" sh -euc \
 		"apk add -q busybox-static && cp /bin/busybox.static /i/bin/busybox"

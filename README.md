@@ -1,6 +1,6 @@
 # Talos Linux on the Xiaomi Mi 9 Lite (pyxis)
 
-[Talos Linux](https://www.talos.dev) v1.14.7 running bare metal on a Xiaomi Mi 9 Lite (SDM710), booted by the
+[Talos Linux](https://www.talos.dev) v1.15.0 running bare metal on a Xiaomi Mi 9 Lite (SDM710), booted by the
 phone's stock bootloader, with the SDM670 mainline kernel. Display, touch, GPU, the ambient light sensor and USB
 Ethernet work, so the phone can be a small Kubernetes node with a screen.
 
@@ -131,10 +131,10 @@ Outputs: `out/boot.img` (for `boot`) and `out/rootfs.sqsh` (for `rawdump`). Inpu
 
 Talos and the kernel are both in the two images, and `installer/` packs them as an upgrade image that Talos'
 upgrade API runs: CI publishes `ghcr.io/depau/talos-pyxis/installer` tagged with the Talos version
-(`v1.14.7`) and with the commit (`sha-<commit>`). So upgrades work as on any Talos node:
+(`v1.15.0`) and with the commit (`sha-<commit>`). So upgrades work as on any Talos node:
 
 ```
-talosctl -n <node> upgrade --image ghcr.io/depau/talos-pyxis/installer:v1.14.7
+talosctl -n <node> upgrade --image ghcr.io/depau/talos-pyxis/installer:v1.15.0
 ```
 
 Talos pulls the image and runs its `/bin/installer` while the node keeps running. That writes `rootfs.sqsh` to

@@ -43,7 +43,7 @@ params:
 apiVersion: v1alpha1
 kind: UnattendedInstallConfig
 installer:
-  image: ghcr.io/depau/talos-pyxis/installer:v1.14.7
+  image: ghcr.io/depau/talos-pyxis/installer:v1.15.0
 provisioning:
   diskSelector:
     match: disk.dev_path == "/dev/sda"
