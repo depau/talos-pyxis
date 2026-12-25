@@ -143,8 +143,9 @@ sensors() {
 gvisor() {
 	log "gvisor"
 	local G=$B/gvisor/rootfs f
-	rm -rf "$B/gvisor-root" && mkdir -p "$B/gvisor-root/usr/local/bin" "$B/gvisor-root/etc/cri/conf.d"
-	for f in runsc containerd-shim-runsc-v1; do
+	rm -rf "$B/gvisor-root" && mkdir -p "$B/gvisor-root/usr/local/bin/gvisor-bin" "$B/gvisor-root/etc/cri/conf.d"
+	# gvisor-bin/: the sentry and other helpers runsc starts, separate binaries since 20261207
+	for f in $(cd "$G/usr/local/bin" && find . -type f -printf '%P\n'); do
 		"llvm-strip${LLVM:+${LLVM#1}}" -o "$B/gvisor-root/usr/local/bin/$f" "$G/usr/local/bin/$f"
 	done
 	cp "$G/etc/cri/conf.d/10-gvisor.part" "$G/etc/cri/conf.d/runsc.toml" "$B/gvisor-root/etc/cri/conf.d/"

@@ -82,7 +82,7 @@ that `ghcr.io/siderolabs/extensions:<Talos version>` lists:
 - btrfs-progs (`siderolabs/btrfs`): only `mkfs.btrfs` and `btrfs`, which Talos runs to format and grow btrfs
   volumes. The module is this kernel's own; load it with `machine.kernel.modules: [{name: btrfs}]`.
 
-Their binaries are stripped to fit `rawdump` (about 5 MiB is left; the build fails when the rootfs outgrows it).
+Their binaries are stripped to fit `rawdump` (about 8 MiB is left; the build fails when the rootfs outgrows it).
 
 ## Build
 
